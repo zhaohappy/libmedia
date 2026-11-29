@@ -1,3 +1,50 @@
+version 1.4.0:
+
+feat:
+  - feat(avformat): 增强 MPEG-TS 解封装，支持识别由 Registration Descriptor 标记的编码信息。 #68
+    Enhance MPEG-TS demuxing to recognize codec information identified by Registration Descriptors.
+
+  - feat(avrender): WebGPUExternalRender 支持 HDR 渲染，修复 Safari 中 VideoFrame 渲染画面发白的问题。
+    Add HDR rendering support to WebGPUExternalRender and fix the washed-out VideoFrame rendering issue in Safari.
+
+  - feat(avplayer): AVPlayer 新增 centerMixLevel 参数，用于设置音频下混时中置声道的混音电平。
+    Add centerMixLevel to AVPlayer to control the center channel level during audio downmixing. @boyardnicolas
+
+  - feat(avrender): avrender 的 WebGPU 渲染器支持将 HDR 视频渲染到 HDR Canvas。
+    Add support for rendering HDR videos to HDR canvases using WebGPU in avrender.
+
+  - feat(avcodec): VP9 WASM 解码器新增 10-bit 视频解码支持。
+    Add 10-bit decoding support to the VP9 WASM decoder.
+
+  - feat(avformat): MP4、MKV 和 MPEG-TS 解封装器新增 Dolby Vision 支持，AVPlayer 支持播放 Dolby Vision 视频。
+    Add Dolby Vision demuxing support for MP4, MKV, and MPEG-TS, and enable Dolby Vision video playback in AVPlayer.
+
+  - feat(avrender): WebGPUDefault16Render 新增双线性插值采样支持。
+    Add support for bilinear interpolation sampling to WebGPUDefault16Render.
+
+
+bugfix:
+  - fix(avformat): 将 MOV 中的 ac3Info 移至对应的 Stream 下，确保每个 AC-3/E-AC-3 音频流都有独立的配置信息。
+    Move ac3Info under the corresponding stream in MOV, ensuring each AC-3/E-AC-3 stream has its own configuration.
+
+  - fix(avformat): MOV 封装器支持延迟写入 MOOV Box 模式，修复该模式下 AC-3/E-AC-3 Box 写入失败的问题。#69
+    Add support for delayed MOOV Box writing in the MOV muxer and fix AC-3/E-AC-3 Box writing failures in this mode.
+
+  - fix(avutil): 当 AAC 的 channelConfiguration 为 0 时，从 PCE（Program Config Element）中读取声道数量。@swapnilgupta14
+    Read the channel count from the PCE (Program Config Element) when AAC channelConfiguration is 0.
+
+  - fix(avformat): 修复 Matroska 定位逻辑，使用所选轨道对应的 Cues 进行 Seek。@QWER
+    Fix Matroska seeking by using Cues corresponding to the selected track.
+
+  - fix(avplayer): 尝试修复 Safari 中通过 MSE 播放 HDR 视频时，Seek 后偶发播放失败的问题。
+    Attempt to fix an intermittent playback failure after seeking HDR videos via MSE in Safari.
+
+  - fix(avplayer): 修复 Seek 后未能恢复最后一个外部 SRT 字幕提示的问题。 @QWER
+    Restore the final external SRT cue after seeking.
+
+  - fix(avplayer): 修复非多线程 Worker 模式下，字幕拉取时因指针处理错误导致的问题。
+    Fix an issue caused by incorrect pointer handling during subtitle fetching in non-multithreaded Worker mode.
+
 version 1.3.1:
 
 bugfix:
