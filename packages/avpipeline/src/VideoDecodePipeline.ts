@@ -179,6 +179,7 @@ export default class VideoDecodePipeline extends Pipeline {
           else if (task.targetDecoder === task.softwareDecoder) {
             task.softwareDecoder.close()
             task.softwareDecoder = this.createWasmcodecDecoder(task, task.resource)
+            task.targetDecoder = task.softwareDecoder
             task.softwareDecoderOpened = false
             task.decoderFallbackReady = this.openSoftwareDecoder(task)
             logger.warn(`video decode error by software(webcodecs) decoder(${task.hardwareRetryCount}), taskId: ${task.taskId}, error: ${error}, try to fallback to software(wasm) decoder`)

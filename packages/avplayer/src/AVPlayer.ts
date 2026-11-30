@@ -2250,6 +2250,7 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         this.video.muted = true
       }
       (this.video || this.audio).playbackRate = this.playRate
+      this.setVolume(this.volume, true)
     }
   }
 
