@@ -4488,7 +4488,13 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
 
   static async detectHDR() {
     const adapter = await navigator.gpu.requestAdapter()
+    if (!adapter) {
+      return
+    }
     const device = await adapter.requestDevice()
+    if (!device) {
+      return
+    }
 
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('webgpu')

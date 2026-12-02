@@ -82,7 +82,7 @@ export default class WebGPUExternalRender extends WebGPURender {
       if (browser.safari || os.ios) {
         /**
          * Safari 由于 VideoFrame 的 color space 都是 srgb（Safari 的 bug）
-         * 所所以只需要将 srgb 转到 PQ rgb
+         * 所以只需要将 srgb 转到 PQ rgb
          */
 
         // 线性 RGB 空间转线性 YUV 空间（其实是非线性 PQ YUV）
