@@ -294,7 +294,7 @@ export default class FetchIOLoader extends IOLoader {
       }
       else {
         this.status = IOLoaderStatus.ERROR
-        logger.fatal(`FetchStreamLoader: Http code invalid, ${res.status} ${res.statusText}`)
+        logger.error(`Media HTTP request failed, status: ${res.status}`)
       }
     }
     catch (error) {
@@ -311,7 +311,8 @@ export default class FetchIOLoader extends IOLoader {
         return this.openReader()
       }
       else {
-        logger.fatal(`FetchStreamLoader: exception ${error.message}`)
+        this.status = IOLoaderStatus.ERROR
+        logger.error('Media fetch failed')
       }
     }
   }
@@ -345,6 +346,9 @@ export default class FetchIOLoader extends IOLoader {
       await this.openReader()
       if (this.aborted) {
         return IOError.END
+      }
+      if (!this.reader) {
+        return IOError.NETWORK_ERROR
       }
     }
 
