@@ -20,7 +20,7 @@ libmedia is designed with multi-threading in mind but can gracefully fall back t
 ### Libraries
 
 - ```avformat``` video and audio format libraries(flv、mp4、mpegts、matroska、ogg、mp3)
-- avcodec Audio and video codec library, mainly Wasm compiled by C/C++ (FFmpeg and other codec projects) and Web platform standard WebCodecs
+- ```avcodec``` Audio and video codec library, mainly Wasm compiled by C/C++ (FFmpeg and other codec projects) and Web platform standard WebCodecs
 - ```audioresample``` Audio resampling (compiled by FFmpeg audio resampling module)
 - ```audiostretchpitch``` Audio speed change and pitch change processing (compiled by soundtouch)
 - ```videoscale``` video scale, format transform（compiled by FFmpeg libswscale）
