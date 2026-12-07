@@ -3006,7 +3006,7 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       if (seekedTimestamp >= 0n) {
         await Promise.all([
           AVPlayer.AudioDecoderThread?.resetTask(this.taskId),
-          this.VideoDecoderThread?.resetTask(this.taskId)
+          this.VideoDecoderThread?.resetTask(this.taskId, seekedTimestamp > timestamp ? seekedTimestamp : timestamp)
         ])
         await Promise.all([
           AVPlayer.AudioRenderThread?.syncSeekTime(

@@ -50,6 +50,7 @@ import {
   intread,
   getAVPacketSideData,
   NOPTS_VALUE,
+  NOPTS_VALUE_BIGINT,
   avQ2D,
   avRescaleQ2,
   AVCodecID,
@@ -147,6 +148,9 @@ type SelfTask = Omit<VideoDecodeTaskOptions, 'resource'> & {
   wasmDecoderOptions?: Data
   discard: AVDiscard
   playRate: double
+  // the time (ms) a seek goes to: the non-reference frames before it are skipped by the software decoder
+  seekTimestamp: int64
+  seekSkipping: boolean
 }
 
 export interface VideoDecodeTaskInfo {
@@ -281,6 +285,8 @@ export default class VideoDecodePipeline extends Pipeline {
       softwareDecoderOpened: false,
       discard: AVDiscard.AVDISCARD_DEFAULT,
       playRate: 1,
+      seekTimestamp: NOPTS_VALUE_BIGINT,
+      seekSkipping: false,
 
       avframePool,
       avpacketPool: new AVPacketPoolImpl(accessof(options.avpacketList), options.avpacketListMutex)
@@ -424,6 +430,9 @@ export default class VideoDecodePipeline extends Pipeline {
                     task.avpacketPool.release(avpacket)
                     continue
                   }
+                }
+                if (task.seekTimestamp !== NOPTS_VALUE_BIGINT && task.targetDecoder === task.softwareDecoder) {
+                  this.skipBeforeSeekTimestamp(task, avpacket)
                 }
                 let ret = task.targetDecoder.decode(avpacket)
 
@@ -851,9 +860,41 @@ export default class VideoDecodePipeline extends Pipeline {
     }
   }
 
-  public async resetTask(taskId: string) {
+  /**
+   * after a seek every frame from the keyframe to the seek target is decoded and then dropped by the render,
+   * the non-reference ones are not needed to decode the frame at the target, skip them as mpv's hr-seek-framedrop does
+   */
+  private skipBeforeSeekTimestamp(task: SelfTask, avpacket: pointer<AVPacketRef>) {
+    const timestamp = avRescaleQ2(
+      avpacket.pts !== NOPTS_VALUE_BIGINT ? avpacket.pts : avpacket.dts,
+      addressof(avpacket.timeBase),
+      AV_MILLI_TIME_BASE_Q
+    )
+    // a margin for the rounding to milliseconds: the frame at the target is always decoded
+    if (timestamp < task.seekTimestamp - 2n) {
+      if (!task.seekSkipping) {
+        task.seekSkipping = true
+        task.softwareDecoder.setSkipFrameDiscard(Math.max(AVDiscard.AVDISCARD_NONREF, task.discard))
+      }
+    }
+    else {
+      this.stopSkipBeforeSeekTimestamp(task)
+    }
+  }
+
+  private stopSkipBeforeSeekTimestamp(task: SelfTask) {
+    if (task.seekSkipping) {
+      task.softwareDecoder.setSkipFrameDiscard(task.discard)
+      task.seekSkipping = false
+    }
+    task.seekTimestamp = NOPTS_VALUE_BIGINT
+  }
+
+  public async resetTask(taskId: string, seekTimestamp: int64 = NOPTS_VALUE_BIGINT) {
     const task = this.tasks.get(taskId)
     if (task) {
+      this.stopSkipBeforeSeekTimestamp(task)
+      task.seekTimestamp = seekTimestamp
       if (task.targetDecoder === task.softwareDecoder) {
         await task.targetDecoder.flush()
       }
