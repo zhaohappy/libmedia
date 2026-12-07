@@ -475,6 +475,9 @@ export default class AudioRenderPipeline extends Pipeline {
     }
 
     const receiveToPCMBuffer = async (pcmBuffer: pointer<AVPCMBuffer>) => {
+      if (task.stopping) {
+        return IOError.END
+      }
       let receive = 0
 
       if (task.seeking) {
@@ -761,8 +764,8 @@ export default class AudioRenderPipeline extends Pipeline {
 
   public async beforeSeek(taskId: string) {
     const task = this.tasks.get(taskId)
-    if (task) {
-      if (!task.fakePlay && !task.pausing) {
+    if (task && !task.stopping) {
+      if (!task.ended && !task.fakePlay && !task.pausing) {
         logger.debug(`wait current pull front frame before seek, taskId: ${task.taskId}`)
         await new Promise<void>((resolve) => {
           task.seekSync = resolve
@@ -770,6 +773,10 @@ export default class AudioRenderPipeline extends Pipeline {
       }
       else {
         this.clearFakePlayTimer(task)
+      }
+
+      if (task.stopping) {
+        return
       }
 
       task.seeking = true
@@ -1098,6 +1105,10 @@ export default class AudioRenderPipeline extends Pipeline {
     const task = this.tasks.get(taskId)
     if (task) {
       task.stopping = true
+      if (task.seekSync) {
+        task.seekSync()
+        task.seekSync = null
+      }
       if (task.receivePCMSync) {
         task.receivePCMSync()
         task.receivePCMSync = null
