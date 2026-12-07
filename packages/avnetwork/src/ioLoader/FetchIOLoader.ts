@@ -112,12 +112,10 @@ export default class FetchIOLoader extends IOLoader {
 
     try {
       const res = await fetch(this.info.url, params)
+      if (this.aborted) {
+        return IOError.ABORT
+      }
       if (res.ok && (res.status >= 200 && res.status <= 299)) {
-        if (this.abortController) {
-          this.abortController.abort()
-          this.abortController = null
-        }
-
         const acceptRanges = res.headers.get('Accept-Ranges')
         if (acceptRanges) {
           if (acceptRanges.indexOf('bytes') === -1) {
@@ -138,7 +136,17 @@ export default class FetchIOLoader extends IOLoader {
         }
       }
     }
-    catch (error) {}
+    catch (error) {
+      if (this.aborted) {
+        return IOError.ABORT
+      }
+    }
+    finally {
+      if (this.abortController) {
+        this.abortController.abort()
+        this.abortController = null
+      }
+    }
     return 0
   }
 
@@ -178,6 +186,9 @@ export default class FetchIOLoader extends IOLoader {
         totalSize = await this.getTotalSize('Get', {
           range: 'bytes=0-1'
         })
+      }
+      if (this.aborted || totalSize === IOError.ABORT) {
+        return IOError.ABORT
       }
       if (totalSize <= 2) {
         totalSize = 0
