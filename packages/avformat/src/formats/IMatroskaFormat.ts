@@ -654,12 +654,15 @@ export default class IMatroskaFormat extends IFormat {
     const segmentEndPos = formatContext.ioReader.getPos() + segmentSize
 
     const readTopLevelEbml: Set<EBMLId> = new Set()
+    // positions already read, a seek head entry is followed once whatever id it tells
+    const readTopLevelPos: Set<int64> = new Set()
 
     let hasTracks = false
     let hasCluster = false
 
     while (formatContext.ioReader.getPos() < segmentEndPos || !hasTracks || !hasCluster) {
       const currentElementPos = formatContext.ioReader.getPos()
+      readTopLevelPos.add(currentElementPos)
       const id = await readEbmlId(formatContext, this.context.header.maxIdLength)
 
       if (id === errorType.DATA_INVALID) {
@@ -708,8 +711,9 @@ export default class IMatroskaFormat extends IFormat {
         const entry = this.context.seekHead.entry
         let i = 0
         for (; i < entry.length; i++) {
-          if (!readTopLevelEbml.has(entry[i].id)) {
-            await formatContext.ioReader.seek(entry[i].pos + this.context.segmentStart)
+          const pos = entry[i].pos + this.context.segmentStart
+          if (!readTopLevelEbml.has(entry[i].id) && !readTopLevelPos.has(pos)) {
+            await formatContext.ioReader.seek(pos)
             break
           }
         }
