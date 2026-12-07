@@ -67,6 +67,7 @@ export const colorPrimariesMap: Record<VideoColorPrimaries, AVColorPrimaries> = 
   'smpte170m': AVColorPrimaries.AVCOL_PRI_SMPTE170M,
   // @ts-ignore
   'bt2020': AVColorPrimaries.AVCOL_PRI_BT2020,
+  'rec2020': AVColorPrimaries.AVCOL_PRI_BT2020,
   'smpte432': AVColorPrimaries.AVCOL_PRI_SMPTE432
 }
 
@@ -76,6 +77,8 @@ export const colorTrcMap: Record<VideoTransferCharacteristics, AVColorTransferCh
   'smpte170m': AVColorTransferCharacteristic.AVCOL_TRC_SMPTE170M,
   // @ts-ignore
   'linear': AVColorTransferCharacteristic.AVCOL_TRC_LINEAR,
+  'smpte2084': AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084,
   'pq': AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084,
+  'arib-std-b67': AVColorTransferCharacteristic.AVCOL_TRC_ARIB_STD_B67,
   'hlg': AVColorTransferCharacteristic.AVCOL_TRC_ARIB_STD_B67
 }

@@ -29,6 +29,7 @@ import type AVCodecParameters from '../struct/avcodecparameters'
 import type { AVPixelFormat } from '../pixfmt'
 import { AVColorTransferCharacteristic } from '../pixfmt'
 import { getSideData } from '../util/avpacket'
+import { mapColorTrc } from './videoFrame2AVFrame'
 
 const HDRPrimaries = ['bt2020', 'bt2100', 'st2048', 'p3-dcl', 'hlg']
 
@@ -48,8 +49,10 @@ export function isHdr(parameters: pointer<AVCodecParameters>) {
 
 export function isHdrVideoFrame(videoFrame: VideoFrame) {
   const colorSpace = videoFrame.realColorSpace || videoFrame.colorSpace
+  const transfer = mapColorTrc(colorSpace.transfer)
   // @ts-ignore
-  return colorSpace.transfer === 'pq' || colorSpace.transfer === 'hlg'
+  return transfer === AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084
+    || transfer === AVColorTransferCharacteristic.AVCOL_TRC_ARIB_STD_B67
     || HDRPrimaries.some((p) => p === colorSpace.primaries)
 }
 
