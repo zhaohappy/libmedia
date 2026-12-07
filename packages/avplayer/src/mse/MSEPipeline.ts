@@ -811,7 +811,11 @@ export default class MSEPipeline extends Pipeline {
   private createLoop(resource: MSEResource, task: SelfTask) {
     resource.loop = new LoopTask(() => {
 
-      const canPlayBufferTime = resource.track.getBufferedDuration(task.currentTime + (getTimestamp() - task.currentTimeNTP) / 1000)
+      let canPlayBufferTime = resource.track.getBufferedDuration(task.currentTime + (getTimestamp() - task.currentTimeNTP) / 1000)
+      // the element plays past the ended video only after endOfStream(), which waits for the audio to be written
+      if (resource === task.audio && task.video?.ended && canPlayBufferTime < 60) {
+        canPlayBufferTime = 0
+      }
 
       if (canPlayBufferTime > task.maxBuffer * (task.playRate > 100n ? (Number(task.playRate) / 100) : 1)) {
         resource.loop.emptyTask()
