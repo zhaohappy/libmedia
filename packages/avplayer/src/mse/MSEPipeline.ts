@@ -1351,14 +1351,14 @@ export default class MSEPipeline extends Pipeline {
       // 当前正在 pull frontFrame，等待其结束
       const promise = []
       if (task.audio) {
-        if (!task.audio.ended && !task.audio.frontBuffered) {
+        if (!task.audio.ended && !task.audio.packetEnded && !task.audio.frontBuffered) {
           promise.push(new Promise<void>((resolve) => {
             task.audio.seekSync = resolve
           }))
         }
       }
       if (task.video) {
-        if (!task.video.ended && !task.video.frontBuffered) {
+        if (!task.video.ended && !task.video.packetEnded && !task.video.frontBuffered) {
           promise.push(new Promise<void>((resolve) => {
             task.video.seekSync = resolve
           }))
@@ -1371,6 +1371,14 @@ export default class MSEPipeline extends Pipeline {
 
       task.audio?.loop.stop()
       task.video?.loop.stop()
+
+      // a stream ended before the seek may play again after it
+      if (task.audio) {
+        task.audio.ended = false
+      }
+      if (task.video) {
+        task.video.ended = false
+      }
 
       if (task.audio) {
         if (!task.audio.enableRawMpeg) {
