@@ -1504,6 +1504,7 @@ export default class MSEPipeline extends Pipeline {
             if (!task.video || task.video.packetEnded) {
               break
             }
+            continue
           }
           if (audioRealTimestamp < 0n) {
             audioRealTimestamp = avRescaleQ2(task.audio.backPacket.pts, addressof(task.audio.backPacket.timeBase), AV_MILLI_TIME_BASE_Q)
@@ -1536,6 +1537,7 @@ export default class MSEPipeline extends Pipeline {
             if (!task.audio || task.audio.packetEnded) {
               break
             }
+            continue
           }
           if (avRescaleQ2(task.video.backPacket.pts, addressof(task.video.backPacket.timeBase), AV_MILLI_TIME_BASE_Q)
             < realTimestamp + task.cacheDuration
@@ -1651,6 +1653,24 @@ export default class MSEPipeline extends Pipeline {
         }
       }
 
+      if (!task.pausing && (task.audio?.packetEnded || task.video?.packetEnded)) {
+        // the loops measure the buffer from this clock, still where the seek started
+        task.currentTime = common.milliSecond2Second(realTimestamp)
+        task.currentTimeNTP = getTimestamp()
+        // the loop of a stream out of packets writes its trailer and ends its track
+        if (task.audio?.packetEnded && !task.audio.loop.isStarted()) {
+          task.audio.loop.start()
+        }
+        if (task.video?.packetEnded && !task.video.loop.isStarted()) {
+          task.video.loop.start()
+        }
+        // Safari's element sought past the shorter stream before endOfStream() stays at HAVE_METADATA
+        await new Promise<void>((resolve) => {
+          const check = () => task.mediaSource.readyState === 'open' ? setTimeout(check, 50) : resolve()
+          check()
+        })
+      }
+
       await Promise.all([
         new Promise<void>((resolve) => {
           if (task.audio) {
@@ -1676,7 +1696,11 @@ export default class MSEPipeline extends Pipeline {
       if (task.audio) {
         if (task.video) {
           min = Math.max(task.audio.track.getBufferedStart(), task.video.track.getBufferedStart())
-          max = Math.min(task.audio.track.getBufferedEnd(), task.video.track.getBufferedEnd())
+          // once ended, the buffered range reaches the end of the longer stream
+          max = (task.mediaSource.readyState === 'ended' ? Math.max : Math.min)(
+            task.audio.track.getBufferedEnd(),
+            task.video.track.getBufferedEnd()
+          )
         }
         else {
           min = task.audio.track.getBufferedStart()

@@ -1065,6 +1065,10 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       }
     }
     element.onended = () => {
+      // an MSE seek may call endOfStream() before it moves the element: the ended that follows is not the end
+      if (this.status === AVPlayerStatus.SEEKING) {
+        return
+      }
       this.audioEnded = true
       this.videoEnded = true
       this.handleEnded()
