@@ -310,6 +310,8 @@ export default class MSEPipeline extends Pipeline {
 
   private getSourceOpenHandler(task: SelfTask, startTimestamp: int64 = 0n) {
     return async () => {
+      // a remove() on an ended MediaSource reopens it and fires sourceopen again
+      task.mediaSource.onsourceopen = null
 
       await this.syncToKeyframe(task)
 
