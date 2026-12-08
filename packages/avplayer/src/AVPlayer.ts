@@ -3100,6 +3100,29 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       }
       else {
         await this.doSeek(timestamp, streamIndex)
+        // the audio ended before the video and the seek went back before its end:
+        // its render and AudioWorklet stopped pulling at the end, restart them as replayTo does
+        if (this.audioEnded
+          && this.audioDecoder2AudioRenderChannel
+          && !await AVPlayer.AudioRenderThread.isEnd(this.taskId)
+        ) {
+          await AVPlayer.AudioRenderThread.restart(this.taskId)
+          this.controller.setTimeUpdateListenType(AVMediaType.AVMEDIA_TYPE_AUDIO)
+          this.audioEnded = false
+          if (this.audioSourceNode) {
+            await this.audioSourceNode.request('restart')
+            if (this.lastStatus === AVPlayerStatus.PAUSED) {
+              await this.audioSourceNode.request('pause')
+              await AVPlayer.AudioRenderThread.pause(this.taskId)
+            }
+            else if (AVPlayer.audioContext.state === 'suspended'
+              // @ts-ignore
+              || AVPlayer.audioContext.state === 'interrupted'
+            ) {
+              await AVPlayer.AudioRenderThread.fakePlay(this.taskId)
+            }
+          }
+        }
         this.status = this.lastStatus
         this.fire(eventType.SEEKED)
       }
