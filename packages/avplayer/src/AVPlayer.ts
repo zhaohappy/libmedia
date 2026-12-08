@@ -4450,8 +4450,12 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       ele.currentTime = time
     }
     else {
+      const currentTime = ele.currentTime
       setTimeout(() => {
-        ele.currentTime = time
+        // a seek made meanwhile already moved the element, keep it
+        if (ele.currentTime === currentTime) {
+          ele.currentTime = time
+        }
       }, 500)
     }
   }
