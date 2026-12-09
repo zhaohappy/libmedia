@@ -310,6 +310,8 @@ export default class MSEPipeline extends Pipeline {
 
   private getSourceOpenHandler(task: SelfTask, startTimestamp: int64 = 0n) {
     return async () => {
+      // a remove() on an ended MediaSource reopens it and fires sourceopen again
+      task.mediaSource.onsourceopen = null
 
       await this.syncToKeyframe(task)
 
@@ -809,7 +811,11 @@ export default class MSEPipeline extends Pipeline {
   private createLoop(resource: MSEResource, task: SelfTask) {
     resource.loop = new LoopTask(() => {
 
-      const canPlayBufferTime = resource.track.getBufferedDuration(task.currentTime + (getTimestamp() - task.currentTimeNTP) / 1000)
+      let canPlayBufferTime = resource.track.getBufferedDuration(task.currentTime + (getTimestamp() - task.currentTimeNTP) / 1000)
+      // the element plays past the ended video only after endOfStream(), which waits for the audio to be written
+      if (resource === task.audio && task.video?.ended && canPlayBufferTime < 60) {
+        canPlayBufferTime = 0
+      }
 
       if (canPlayBufferTime > task.maxBuffer * (task.playRate > 100n ? (Number(task.playRate) / 100) : 1)) {
         resource.loop.emptyTask()
@@ -1345,14 +1351,14 @@ export default class MSEPipeline extends Pipeline {
       // 当前正在 pull frontFrame，等待其结束
       const promise = []
       if (task.audio) {
-        if (!task.audio.ended && !task.audio.frontBuffered) {
+        if (!task.audio.ended && !task.audio.packetEnded && !task.audio.frontBuffered) {
           promise.push(new Promise<void>((resolve) => {
             task.audio.seekSync = resolve
           }))
         }
       }
       if (task.video) {
-        if (!task.video.ended && !task.video.frontBuffered) {
+        if (!task.video.ended && !task.video.packetEnded && !task.video.frontBuffered) {
           promise.push(new Promise<void>((resolve) => {
             task.video.seekSync = resolve
           }))
@@ -1365,6 +1371,14 @@ export default class MSEPipeline extends Pipeline {
 
       task.audio?.loop.stop()
       task.video?.loop.stop()
+
+      // a stream ended before the seek may play again after it
+      if (task.audio) {
+        task.audio.ended = false
+      }
+      if (task.video) {
+        task.video.ended = false
+      }
 
       if (task.audio) {
         if (!task.audio.enableRawMpeg) {
@@ -1490,6 +1504,7 @@ export default class MSEPipeline extends Pipeline {
             if (!task.video || task.video.packetEnded) {
               break
             }
+            continue
           }
           if (audioRealTimestamp < 0n) {
             audioRealTimestamp = avRescaleQ2(task.audio.backPacket.pts, addressof(task.audio.backPacket.timeBase), AV_MILLI_TIME_BASE_Q)
@@ -1522,6 +1537,7 @@ export default class MSEPipeline extends Pipeline {
             if (!task.audio || task.audio.packetEnded) {
               break
             }
+            continue
           }
           if (avRescaleQ2(task.video.backPacket.pts, addressof(task.video.backPacket.timeBase), AV_MILLI_TIME_BASE_Q)
             < realTimestamp + task.cacheDuration
@@ -1637,6 +1653,24 @@ export default class MSEPipeline extends Pipeline {
         }
       }
 
+      if (!task.pausing && (task.audio?.packetEnded || task.video?.packetEnded)) {
+        // the loops measure the buffer from this clock, still where the seek started
+        task.currentTime = common.milliSecond2Second(realTimestamp)
+        task.currentTimeNTP = getTimestamp()
+        // the loop of a stream out of packets writes its trailer and ends its track
+        if (task.audio?.packetEnded && !task.audio.loop.isStarted()) {
+          task.audio.loop.start()
+        }
+        if (task.video?.packetEnded && !task.video.loop.isStarted()) {
+          task.video.loop.start()
+        }
+        // Safari's element sought past the shorter stream before endOfStream() stays at HAVE_METADATA
+        await new Promise<void>((resolve) => {
+          const check = () => task.mediaSource.readyState === 'open' ? setTimeout(check, 50) : resolve()
+          check()
+        })
+      }
+
       await Promise.all([
         new Promise<void>((resolve) => {
           if (task.audio) {
@@ -1662,7 +1696,11 @@ export default class MSEPipeline extends Pipeline {
       if (task.audio) {
         if (task.video) {
           min = Math.max(task.audio.track.getBufferedStart(), task.video.track.getBufferedStart())
-          max = Math.min(task.audio.track.getBufferedEnd(), task.video.track.getBufferedEnd())
+          // once ended, the buffered range reaches the end of the longer stream
+          max = (task.mediaSource.readyState === 'ended' ? Math.max : Math.min)(
+            task.audio.track.getBufferedEnd(),
+            task.video.track.getBufferedEnd()
+          )
         }
         else {
           min = task.audio.track.getBufferedStart()
