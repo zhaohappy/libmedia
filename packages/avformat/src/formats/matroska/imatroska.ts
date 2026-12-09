@@ -474,6 +474,14 @@ export const EbmlSyntaxTrackEntry: Partial<Record<EBMLId, EbmlSyntax<TrackEntry>
     filedName: 'blockAdditionMappings',
     child: EbmlSyntaxTrackBlockAdditionMappings,
     isArray: true
+  },
+  [EBMLId.TRACK_DEFAULT_DURATION]: {
+    type: EbmlType.UINT64,
+    filedName: 'defaultDuration'
+  },
+  [EBMLId.CODEC_DELAY]: {
+    type: EbmlType.UINT64,
+    filedName: 'codecDelay'
   }
 }
 

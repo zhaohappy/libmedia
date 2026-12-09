@@ -925,7 +925,7 @@ export default class IMatroskaFormat extends IFormat {
     }
 
     // 纳秒时间戳
-    let pts = (this.context.currentCluster.timeCode + static_cast<int64>((timestamp * trackTimestampScale) as float))
+    let pts = (this.context.currentCluster.timeCode + static_cast<int64>((timestamp * trackTimestampScale) as double))
       * static_cast<int64>(this.context.info.timestampScale)
     if (track.codecDelay) {
       pts -= track.codecDelay
@@ -934,9 +934,14 @@ export default class IMatroskaFormat extends IFormat {
     pts /= 1000n
     pts = avRescaleQ(pts, AV_TIME_BASE_Q, stream.timeBase)
 
-    duration = static_cast<int64>((static_cast<int32>(duration) * trackTimestampScale) as float) * static_cast<int64>(this.context.info.timestampScale)
+    // 纳秒 duration
+    duration = static_cast<int64>((static_cast<double>(duration) * trackTimestampScale) as double) * static_cast<int64>(this.context.info.timestampScale)
+      || (track.defaultDuration || 0n) * static_cast<int64>(frameCount)
+    // 微秒
     duration /= 1000n
     duration = avRescaleQ(duration, AV_TIME_BASE_Q, stream.timeBase)
+
+    let blockPts = pts
 
     for (let i = 0; i < frameCount; i++) {
       const avpacket = i !== 0 ? createAVPacket() : packet
@@ -967,6 +972,8 @@ export default class IMatroskaFormat extends IFormat {
       avpacket.pts = pts
       avpacket.size = size
       avpacket.duration = duration
+        ? blockPts + static_cast<int64>(Math.round(static_cast<double>(duration) / frameCount * (i + 1)) as double) - pts
+        : NOPTS_VALUE_BIGINT
       const data: pointer<uint8> = avMalloc(size)
       if (header) {
         memcpyFromUint8Array(data, offset, header)
@@ -1012,6 +1019,7 @@ export default class IMatroskaFormat extends IFormat {
       if (this.context.maxPts < pts) {
         this.context.maxPts = pts
       }
+      pts += avpacket.duration === NOPTS_VALUE_BIGINT ? 0n : avpacket.duration
     }
 
     this.context.currentCluster.block = {

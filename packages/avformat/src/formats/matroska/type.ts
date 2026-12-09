@@ -174,9 +174,9 @@ export interface TrackEntry {
   codecId?: string
   codecPrivate?: EbmlBin
   codecName?: string
-  codecDelay?: int64
+  codecDelay?: uint64
   timeScale?: double
-  defaultDuration?: int64
+  defaultDuration?: uint64
   flagDefault?: uint64[]
   flagForced?: uint64
   seekPreroll?: int32
