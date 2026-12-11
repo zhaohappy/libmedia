@@ -230,16 +230,19 @@ export default class IMpegtsFormat extends IFormat {
 
       if (ret < 0) {
         logger.error('send avpacket to bsf failed')
+        if (!this.context.ioEnd) {
+          return IOError.AGAIN
+        }
         return errorType.DATA_INVALID
       }
 
       ret = streamContext.filter.receiveAVPacket(avpacket)
 
       if (ret < 0) {
+        logger.error('receive avpacket from bsf failed')
         if (!this.context.ioEnd) {
           return IOError.AGAIN
         }
-        logger.error('receive avpacket from bsf failed')
         return errorType.DATA_INVALID
       }
 
@@ -364,11 +367,11 @@ export default class IMpegtsFormat extends IFormat {
 
     let ret = parsePES(pes)
 
-    if (ret) {
-      return ret
-    }
-
     clearTSSliceQueue(queue)
+
+    if (ret || !pes.payload) {
+      return IOError.AGAIN
+    }
 
     if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H264
       || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H265
@@ -483,7 +486,11 @@ export default class IMpegtsFormat extends IFormat {
       })
 
       if (stream) {
-        return this.parsePESSlice(formatContext, avpacket, queue, stream)
+        let ret = this.parsePESSlice(formatContext, avpacket, queue, stream)
+        if (ret) {
+          return this.readAVPacket_(formatContext, avpacket)
+        }
+        return ret
       }
       else {
         clearTSSliceQueue(queue)
@@ -632,12 +639,19 @@ export default class IMpegtsFormat extends IFormat {
   private async syncTSPacket(formatContext: AVIFormatContext, syncPES: boolean = true) {
     let pos: int64 = NOPTS_VALUE_BIGINT
 
-    const analyzeCount = 10
+    const analyzeCount = 5
 
     while (true) {
       try {
         const byte = await formatContext.ioReader.readUint8()
-        if (byte === 0x47) {
+        const adaptationFieldControl = ((await formatContext.ioReader.peekUint24()) >> 4) & 0x03
+        const adaptationFieldLength = (await formatContext.ioReader.peekUint32()) & 0xff
+        if (byte === 0x47
+          && (adaptationFieldControl === 1
+            || adaptationFieldControl === 2 && adaptationFieldLength === 183
+            || adaptationFieldControl === 3 && adaptationFieldLength < 183
+          )
+        ) {
           if (this.context.tsPacketSize === mpegts.TS_DVHS_PACKET_SIZE) {
             pos = formatContext.ioReader.getPos() - 5n
           }
@@ -650,8 +664,14 @@ export default class IMpegtsFormat extends IFormat {
             await formatContext.ioReader.skip(this.context.tsPacketSize - 1)
 
             const byte = await formatContext.ioReader.readUint8()
-
-            if (byte === 0x47) {
+            const adaptationFieldControl = ((await formatContext.ioReader.peekUint24()) >> 4) & 0x03
+            const adaptationFieldLength = (await formatContext.ioReader.peekUint32()) & 0xff
+            if (byte === 0x47
+              && (adaptationFieldControl === 1
+                || adaptationFieldControl === 2 && adaptationFieldLength === 183
+                || adaptationFieldControl === 3 && adaptationFieldLength < 183
+              )
+            ) {
               count++
             }
             else {
