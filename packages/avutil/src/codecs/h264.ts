@@ -679,6 +679,7 @@ export function isRAP(avpacket: pointer<AVPacket>, naluLengthSize: int32 = 4) {
     return nalus.some((nalu) => {
       const type = nalu[0] & 0x1f
       return type === H264NaluType.kSliceIDR
+        || type === H264NaluType.kSliceSPS
         // H.264 Recovery Point SEI
         || type === H264NaluType.kSliceSEI
           && nalu[1] === 6
@@ -689,7 +690,7 @@ export function isRAP(avpacket: pointer<AVPacket>, naluLengthSize: int32 = 4) {
     let i = 0
     while (i < (size - naluLengthSize)) {
       const type = intread.r8(avpacket.data + (i + naluLengthSize)) & 0x1f
-      if (type === H264NaluType.kSliceIDR) {
+      if (type === H264NaluType.kSliceIDR || type === H264NaluType.kSliceSPS) {
         return true
       }
       // H.264 Recovery Point SEI
