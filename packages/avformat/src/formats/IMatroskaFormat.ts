@@ -166,7 +166,8 @@ export default class IMatroskaFormat extends IFormat {
         }
       },
       clusterIndexes: [],
-      clusterIndexesPosMap: new Map()
+      clusterIndexesPosMap: new Map(),
+      isCuesLoaded: false
     }
     formatContext.privateData = this.context = context
   }
@@ -684,6 +685,7 @@ export default class IMatroskaFormat extends IFormat {
       else if (id === EBMLId.CUES) {
         this.context.isLive = false
         this.context.cues = await parseEbmlSyntax(formatContext, length, EbmlSyntaxCues)
+        this.context.isCuesLoaded = true
       }
       else if (id === EBMLId.CHAPTERS) {
         this.context.isLive = false
@@ -713,6 +715,13 @@ export default class IMatroskaFormat extends IFormat {
         for (; i < entry.length; i++) {
           const pos = entry[i].pos + this.context.segmentStart
           if (!readTopLevelEbml.has(entry[i].id) && !readTopLevelPos.has(pos)) {
+            if (formatContext.ioReader.flags & IOFlags.NETWORK && entry[i].id === EBMLId.CUES) {
+              // 网络文件后面的 cues seek 时再加载
+              readTopLevelEbml.add(entry[i].id)
+              readTopLevelPos.add(pos)
+              this.context.isCuesLoaded = false
+              continue
+            }
             await formatContext.ioReader.seek(pos)
             break
           }
@@ -1252,6 +1261,18 @@ export default class IMatroskaFormat extends IFormat {
 
     let pos: int64 = NOPTS_VALUE_BIGINT
 
+    if (!this.context.isCuesLoaded) {
+      const cues = this.context.seekHead?.entry?.find((item) => item.id === EBMLId.CUES)
+      if (cues) {
+        await formatContext.ioReader.seek(cues.pos + this.context.segmentStart)
+        // id
+        await readEbmlId(formatContext, this.context.header.maxIdLength)
+        const length = await readVInt64(formatContext.ioReader, this.context.header.maxSizeLength)
+        this.context.cues = await parseEbmlSyntax(formatContext, length, EbmlSyntaxCues)
+        this.context.isCuesLoaded = true
+      }
+    }
+
     if (this.context.cues?.entry.length) {
       const track = stream.privData as TrackEntry
       const timestampScale = static_cast<int64>(this.context.info.timestampScale)
@@ -1287,6 +1308,9 @@ export default class IMatroskaFormat extends IFormat {
     if (pos !== NOPTS_VALUE_BIGINT) {
       await formatContext.ioReader.seek(pos)
       return now
+    }
+    else if (formatContext.ioReader.getPos() !== now) {
+      await formatContext.ioReader.seek(now)
     }
 
     return static_cast<int64>(errorType.FORMAT_NOT_SUPPORT)

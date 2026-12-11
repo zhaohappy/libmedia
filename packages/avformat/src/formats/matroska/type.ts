@@ -332,6 +332,8 @@ export interface MatroskaContext {
   currentCluster: Cluster
   clusterIndexes: ClusterIndex[]
   clusterIndexesPosMap: Map<int64, int32>
+
+  isCuesLoaded: boolean
 }
 
 export interface OMatroskaContext {
