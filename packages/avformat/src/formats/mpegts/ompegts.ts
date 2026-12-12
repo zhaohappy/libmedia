@@ -462,7 +462,7 @@ export function getSDTPayload() {
   // service_type
   buffer[pos++] = 1
 
-  const providerName = 'format-js'
+  const providerName = 'libmedia'
   const serviceName = 'Service01'
 
   buffer[pos++] = providerName.length

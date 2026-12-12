@@ -28,6 +28,7 @@ import type { TSSliceQueue } from '../struct'
 import { PAT } from '../struct'
 import type { MpegtsContext } from '../type'
 import { logger, concatTypeArray } from '@libmedia/common'
+import { TSTid } from '../mpegts'
 
 export default function parsePAT(queue: TSSliceQueue, mpegtsContext: MpegtsContext) {
 
@@ -36,7 +37,7 @@ export default function parsePAT(queue: TSSliceQueue, mpegtsContext: MpegtsConte
   const bufferReader = new BufferReader(concatTypeArray(Uint8Array, queue.slices), true)
 
   const tableId = bufferReader.readUint8()
-  if (tableId !== 0x00) {
+  if (tableId !== TSTid.PAT) {
     logger.error(`parsePAT: table_id ${tableId} is not corresponded to PAT!`)
   }
 

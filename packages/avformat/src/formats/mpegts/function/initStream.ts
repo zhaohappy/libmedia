@@ -36,7 +36,8 @@ import {
   AVCodecParameterFlags,
   addSideData,
   AVPacketSideDataType,
-  AVDOVIDecoderConfigurationRecord
+  AVDOVIDecoderConfigurationRecord,
+  AVDisposition
 } from '@libmedia/avutil'
 
 import { memcpyFromUint8Array } from '@libmedia/cheap'
@@ -48,8 +49,33 @@ import AACADTS2RawFilter from '../../../bsf/aac/ADTS2RawFilter'
 import AACLATM2RawFilter from '../../../bsf/aac/LATM2RawFilter'
 import OpusMpegts2RawFilter from '../../../bsf/opus/Mpegts2RawFilter'
 import { TSDescriptor } from '../mpegts'
+import type { AVIFormatContext } from '../../../AVFormatContext'
 
-export default function initStream(pid: PID, stream: AVStream, mpegtsContext: MpegtsContext) {
+export function getStreamTypeByPid(pid: PID, mpegtsContext: MpegtsContext) {
+  for (let pmt of mpegtsContext.program2Pmt.values()) {
+    if (pmt.pid2StreamType.has(pid)) {
+      return pmt.pid2StreamType.get(pid)
+    }
+  }
+}
+
+function getProgramByPid(pid: PID, mpegtsContext: MpegtsContext) {
+  for (let pmt of mpegtsContext.program2Pmt.values()) {
+    if (pmt.pid2StreamType.has(pid)) {
+      return pmt.programNumber
+    }
+  }
+}
+
+function getDescriptorListByPid(pid: PID, mpegtsContext: MpegtsContext) {
+  for (let pmt of mpegtsContext.program2Pmt.values()) {
+    if (pmt.pid2ESDescriptor.has(pid)) {
+      return pmt.pid2ESDescriptor.get(pid)
+    }
+  }
+}
+
+export default function initStream(formatContext: AVIFormatContext, pid: PID, stream: AVStream, mpegtsContext: MpegtsContext) {
 
   stream.timeBase.den = 90000
   stream.timeBase.num = 1
@@ -59,7 +85,7 @@ export default function initStream(pid: PID, stream: AVStream, mpegtsContext: Mp
   streamContext.pid = pid
   stream.privData = streamContext
 
-  const streamType = mpegtsContext.pmt.pid2StreamType.get(pid)
+  const streamType = getStreamTypeByPid(pid, mpegtsContext)
 
   let info: [AVMediaType, AVCodecID]
   if (mpegts.StreamType2AVCodecId[streamType]) {
@@ -79,7 +105,7 @@ export default function initStream(pid: PID, stream: AVStream, mpegtsContext: Mp
     stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_DATA
   }
 
-  const descriptorList = mpegtsContext.pmt.pid2ESDescriptor.get(pid)
+  const descriptorList = getDescriptorListByPid(pid, mpegtsContext)
   if (descriptorList) {
     descriptorList.forEach((descriptor) => {
       if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_NONE) {
@@ -209,6 +235,14 @@ export default function initStream(pid: PID, stream: AVStream, mpegtsContext: Mp
   if (filter) {
     (stream.privData as MpegtsStreamContext).filter = filter
     filter.init(addressof(stream.codecpar), addressof(stream.timeBase))
+  }
+  const currentProgram = getProgramByPid(pid, mpegtsContext)
+  if (currentProgram === mpegtsContext.currentProgram) {
+    stream.disposition |= AVDisposition.DEFAULT
+  }
+  const program = formatContext.getProgramById(currentProgram)
+  if (program) {
+    program.streamIndex.push(stream.index)
   }
 
   return stream

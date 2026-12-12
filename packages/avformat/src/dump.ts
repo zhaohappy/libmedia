@@ -23,7 +23,7 @@
  *
  */
 
-import type { AVChapter, AVFormatContextInterface, AVIFormatContext, AVOFormatContext } from './AVFormatContext'
+import type { AVChapter, AVFormatContextInterface, AVIFormatContext, AVOFormatContext, AVProgram } from './AVFormatContext'
 import { AVFormatContext } from './AVFormatContext'
 
 import * as stringEnum from '@libmedia/avutil/internal'
@@ -382,6 +382,24 @@ export function dumpChapter(chapter: AVChapter, index: number, cheapIndex: numbe
   return dump
 }
 
+export function dumpProgram(program: AVProgram, prefix: string) {
+
+  let dump = `${prefix}Program ${program.id}\n`
+
+  if (Object.keys(program.metadata).length) {
+    dump += `${prefix}  Metadata:\n`
+    object.each(program.metadata, (value, key) => {
+      if (!is.object(value) && !is.array(value) && !is.arrayBuffer(value) && !ArrayBuffer.isView(value)) {
+        if (is.string(value)) {
+          value = string.replaceAll(value, '\n', '\n' + ' '.repeat(6 + key.length))
+        }
+        dump += `${prefix}    ${key}: ${value}\n`
+      }
+    })
+  }
+  return dump
+}
+
 export function dumpAVFormatContextInterface(formatContext: AVFormatContextInterface, index: number, input: DumpIOInfo) {
   let dump = `${input.tag} #${index}, ${input.isLive ? 'live' : 'vod'}, ${dumpKey(stringEnum.Format2AVFormat, formatContext.format)}, from '${input.from}':\n`
   if (Object.keys(formatContext.metadata).length) {
@@ -429,9 +447,20 @@ export function dumpAVFormatContextInterface(formatContext: AVFormatContextInter
   formatContext.streamGroups.forEach((group) => {
     dump += dumpAVStreamGroupInterface(group, index, '  ', dumpedStream)
   })
+  formatContext.program.forEach((program) => {
+    dump += dumpProgram(program, '  ')
+    if (program.streamIndex.length) {
+      const streams = program.streamIndex.map((index) => formatContext.streams.find((stream) => stream.index === index))
+      streams.forEach((stream) => {
+        dump += dumpAVStreamInterface(stream, index, '  ')
+        dumpedStream[stream.id] = true
+      })
+    }
+  })
   formatContext.streams.forEach((stream) => {
     if (!dumpedStream[stream.id]) {
       dump += dumpAVStreamInterface(stream, index, '  ')
+      dumpedStream[stream.id] = true
     }
   })
   return dump
@@ -476,6 +505,7 @@ export default function dump(formatContexts: (AVFormatContextInterface | AVIForm
         metadata: formatContext.metadata,
         format: formatContext.format,
         chapters: formatContext.chapters,
+        program: formatContext.programs,
         streams,
         streamGroups
       }

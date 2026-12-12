@@ -28,19 +28,20 @@ import type { TSPacket } from '../struct'
 import { TSSliceQueue } from '../struct'
 import clearTSSliceQueue from '../function/clearTSSliceQueue'
 import parseSection from '../function/parseSection'
+import type { AVIFormatContext } from '../../../AVFormatContext'
 
-export default function handleSectionSlice(tsPacket: TSPacket, mpegtsContext: MpegtsContext) {
+export default function handleSectionSlice(formatContext: AVIFormatContext, tsPacket: TSPacket, mpegtsContext: MpegtsContext) {
   const tsSliceQueue = mpegtsContext.tsSliceQueueMap.get(tsPacket.pid)
 
   if (tsPacket.payloadUnitStartIndicator) {
     const pointerField = tsPacket.payload[0]
-    if (tsSliceQueue && tsSliceQueue.totalLength > 0) {
+    if (pointerField && tsSliceQueue && tsSliceQueue.totalLength > 0) {
       const remain = tsPacket.payload.slice(1, Math.min(1 + pointerField, tsPacket.payload.length))
       tsSliceQueue.slices.push(remain)
       tsSliceQueue.totalLength += remain.length
 
       if (tsSliceQueue.totalLength === tsSliceQueue.expectedLength) {
-        parseSection(tsPacket.pid, tsSliceQueue, mpegtsContext)
+        parseSection(formatContext, tsPacket.pid, tsSliceQueue, mpegtsContext)
         clearTSSliceQueue(tsSliceQueue)
       }
       else {
@@ -71,10 +72,10 @@ export default function handleSectionSlice(tsPacket: TSPacket, mpegtsContext: Mp
       mpegtsContext.tsSliceQueueMap.set(tsPacket.pid, tsSliceQueue)
 
       if (tsSliceQueue.totalLength === tsSliceQueue.expectedLength) {
-        parseSection(tsPacket.pid, tsSliceQueue, mpegtsContext)
+        parseSection(formatContext, tsPacket.pid, tsSliceQueue, mpegtsContext)
         clearTSSliceQueue(tsSliceQueue)
       }
-      else {
+      else if (i + remain.length < tsPacket.payload.length) {
         clearTSSliceQueue(tsSliceQueue)
         mpegtsContext.tsSliceQueueMap.delete(tsPacket.pid)
       }
@@ -91,10 +92,10 @@ export default function handleSectionSlice(tsPacket: TSPacket, mpegtsContext: Mp
     tsSliceQueue.totalLength += remain.length
 
     if (tsSliceQueue.totalLength === tsSliceQueue.expectedLength) {
-      parseSection(tsPacket.pid, tsSliceQueue, mpegtsContext)
+      parseSection(formatContext, tsPacket.pid, tsSliceQueue, mpegtsContext)
       clearTSSliceQueue(tsSliceQueue)
     }
-    else {
+    else if (remain.length < tsPacket.payload.length) {
       clearTSSliceQueue(tsSliceQueue)
       mpegtsContext.tsSliceQueueMap.delete(tsPacket.pid)
     }

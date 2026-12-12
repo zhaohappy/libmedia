@@ -29,12 +29,18 @@ import parsePAT from './parsePAT'
 import parsePMT from './parsePMT'
 import * as mpegts from '../mpegts'
 import parseSCTE35 from './parseSCTE35'
+import { TSPid } from '../mpegts'
+import type { AVIFormatContext } from '../../../AVFormatContext'
+import parseSDT from './parseSDT'
 
-export default function parseSection(pid: PID, queue: TSSliceQueue, mpegtsContext: MpegtsContext) {
-  if (pid === 0x00) {
+export default function parseSection(formatContext: AVIFormatContext, pid: PID, queue: TSSliceQueue, mpegtsContext: MpegtsContext) {
+  if (pid === TSPid.PAT) {
     parsePAT(queue, mpegtsContext)
   }
-  else if (pid === mpegtsContext.currentPmtPid) {
+  else if (pid === TSPid.SDT) {
+    parseSDT(formatContext, queue, mpegtsContext)
+  }
+  else if ([...mpegtsContext.pat.program2PmtPid.values()].includes(pid)) {
     parsePMT(queue, mpegtsContext)
   }
   else if (mpegtsContext.pmt && mpegtsContext.pmt.pid2StreamType.get(pid) === mpegts.TSStreamType.kSCTE35) {

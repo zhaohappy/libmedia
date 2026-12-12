@@ -28,6 +28,7 @@ import { ESDescriptor, PMT } from '../struct'
 import type { MpegtsContext } from '../type'
 import { BufferReader } from '@libmedia/common/io'
 import { logger, concatTypeArray } from '@libmedia/common'
+import { TSTid } from '../mpegts'
 
 export default function parsePMT(queue: TSSliceQueue, mpegtsContext: MpegtsContext) {
 
@@ -36,7 +37,7 @@ export default function parsePMT(queue: TSSliceQueue, mpegtsContext: MpegtsConte
   const bufferReader = new BufferReader(concatTypeArray(Uint8Array, queue.slices), true)
 
   const tableId = bufferReader.readUint8()
-  if (tableId !== 0x02) {
+  if (tableId !== TSTid.PMT) {
     logger.error(`parse PMT: table_id ${tableId} is not corresponded to PAT!`)
   }
 

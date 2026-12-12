@@ -27,6 +27,7 @@ import type OFormat from './formats/OFormat'
 import type IFormat from './formats/IFormat'
 
 import {
+  AVDiscard,
   AVFormat,
   AVMediaType,
   type AVCodecID,
@@ -38,7 +39,9 @@ import {
   AVDisposition,
   AVStreamGroup,
   type AVRational,
-  destroyAVPacket
+  destroyAVPacket,
+  NOPTS_VALUE,
+  NOPTS_VALUE_BIGINT
 } from '@libmedia/avutil'
 
 import type {
@@ -73,6 +76,26 @@ export interface AVChapter {
   metadata: Record<string, any>
 }
 
+/**
+ * New fields can be added to the end with minor version bumps.
+ * Removal, reordering and changes to existing fields require a major
+ * version bump.
+ * sizeof(AVProgram) must not be used outside libav*.
+ */
+export class AVProgram {
+  id: int32 = 0
+  flags: int32 = 0
+  streamIndex: int32[] = []
+  discard: AVDiscard = AVDiscard.AVDISCARD_NONE
+  metadata: Record<string, any> = {}
+  programNum: int32 = NOPTS_VALUE
+  pmtPid: int32 = NOPTS_VALUE
+  pcrPid: int32 = NOPTS_VALUE
+  pmtVersion: int32 = NOPTS_VALUE
+  startTime: int64 = NOPTS_VALUE_BIGINT
+  endTime: int64 = NOPTS_VALUE_BIGINT
+}
+
 class AVFormatContextInterval {
 
   public packetBuffer: pointer<AVPacket>[]
@@ -89,6 +112,7 @@ export interface AVIFormatContext {
 
   options: Record<string, any>
   chapters: AVChapter[]
+  programs: AVProgram[]
 
   privateData: Record<string, any>
   privateData2: Record<string, any>
@@ -114,6 +138,9 @@ export interface AVIFormatContext {
 
   getStreamByMediaType(mediaType: AVMediaType): AVStream
   getStreamGroupByGroupType(groupType: AVStreamGroupParamsType): AVStreamGroup
+
+  createProgram(id: number): AVProgram
+  getProgramById(id: number): AVProgram
 
   createStream(): AVStream
   createStreamGroup(type: AVStreamGroupParamsType): AVStreamGroup
@@ -146,6 +173,7 @@ export interface AVOFormatContext {
 
   options: Record<string, any>
   chapters: AVChapter[]
+  programs: AVProgram[]
 
   privateData: Record<string, any>
   privateData2: Record<string, any>
@@ -170,6 +198,9 @@ export interface AVOFormatContext {
 
   getStreamByMediaType(mediaType: AVMediaType): AVStream
   getStreamGroupByGroupType(groupType: AVStreamGroupParamsType): AVStreamGroup
+
+  createProgram(id: number): AVProgram
+  getProgramById(id: number): AVProgram
 
   createStream(): AVStream
   createStreamGroup(type: AVStreamGroupParamsType): AVStreamGroup
@@ -196,6 +227,7 @@ export interface AVFormatContextInterface {
   streams: AVStreamInterface[]
   streamGroups: AVStreamGroupInterface[]
   chapters: AVChapter[]
+  program: AVProgram[]
 }
 
 export class AVFormatContext {
@@ -208,6 +240,7 @@ export class AVFormatContext {
 
   public options: Record<string, any>
   public chapters: AVChapter[]
+  public programs: AVProgram[]
 
   public privateData: Record<string, any>
   public privateData2: Record<string, any>
@@ -239,6 +272,7 @@ export class AVFormatContext {
     this.privateData = {}
     this.metadata = {}
     this.chapters = []
+    this.programs = []
   }
 
   get format() {
@@ -274,6 +308,20 @@ export class AVFormatContext {
 
   public getAttachmentPicture() {
     return this.streams.find((stream) => stream.codecpar?.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO && (stream.disposition & AVDisposition.ATTACHED_PIC))
+  }
+
+  public createProgram(id: int32 = NOPTS_VALUE) {
+    const old = this.programs.find((program) => program.id === id)
+    if (old) {
+      return old
+    }
+    const program = new AVProgram()
+    program.id = id
+    this.programs.push(program)
+    return program
+  }
+  public getProgramById(id: int32) {
+    return this.programs.find((program) => program.id === id)
   }
 
   public createStream() {
