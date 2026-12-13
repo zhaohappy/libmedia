@@ -227,7 +227,7 @@ export interface AVFormatContextInterface {
   streams: AVStreamInterface[]
   streamGroups: AVStreamGroupInterface[]
   chapters: AVChapter[]
-  program: AVProgram[]
+  programs: AVProgram[]
 }
 
 export class AVFormatContext {

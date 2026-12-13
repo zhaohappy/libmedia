@@ -621,7 +621,7 @@ export default class DemuxPipeline extends Pipeline {
         metadata: task.formatContext.metadata,
         format: task.realFormat,
         chapters: task.formatContext.chapters,
-        program: task.formatContext.programs,
+        programs: task.formatContext.programs,
         streams,
         streamGroups
       }

@@ -447,7 +447,7 @@ export function dumpAVFormatContextInterface(formatContext: AVFormatContextInter
   formatContext.streamGroups.forEach((group) => {
     dump += dumpAVStreamGroupInterface(group, index, '  ', dumpedStream)
   })
-  formatContext.program.forEach((program) => {
+  formatContext.programs.forEach((program) => {
     dump += dumpProgram(program, '  ')
     if (program.streamIndex.length) {
       const streams = program.streamIndex.map((index) => formatContext.streams.find((stream) => stream.index === index))
@@ -505,7 +505,7 @@ export default function dump(formatContexts: (AVFormatContextInterface | AVIForm
         metadata: formatContext.metadata,
         format: formatContext.format,
         chapters: formatContext.chapters,
-        program: formatContext.programs,
+        programs: formatContext.programs,
         streams,
         streamGroups
       }
