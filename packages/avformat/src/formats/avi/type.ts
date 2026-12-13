@@ -23,6 +23,8 @@
  *
  */
 
+import type AVBSFilter from '../../bsf/AVBSFilter'
+
 export const enum AVIFlags {
   AVIF_HASINDEX = 16,
   AVIF_MUSTUSEINDEX = 32,
@@ -90,4 +92,5 @@ export interface AVIStreamContext {
   samples: AVISample[]
   sampleEnd: boolean
   currentSample: number
+  filter?: AVBSFilter
 }

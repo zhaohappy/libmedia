@@ -59,7 +59,9 @@ import {
   avReduce,
   intread,
   AVCodecParameterFlags,
-  nalu as naluUtil
+  nalu as naluUtil,
+  destroyAVPacket,
+  createAVPacket
 } from '@libmedia/avutil'
 
 import {
@@ -90,6 +92,12 @@ import {
 import {
   IOError
 } from '@libmedia/common/io'
+
+import Mp32RawFilter from '../bsf/mp3/Mp32RawFilter'
+import ADTS2RawFilter from '../bsf/aac/ADTS2RawFilter'
+import LATM2RawFilter from '../bsf/aac/LATM2RawFilter'
+import Dts2RawFilter from '../bsf/dts/Dts2RawFilter'
+import Ac32RawFilter from '../bsf/ac3/Ac32RawFilter'
 
 const AVI_HEADER = [
   ['R', 'I', 'F', 'F', 'A', 'V', 'I', ' '],
@@ -138,6 +146,8 @@ export default class IAviFormat extends IFormat {
 
   private loadIndexDeferred: (() => Promise<int32>)[]
 
+  private cacheAVPacket: pointer<AVPacket>
+
   constructor(options: IAviFormatOptions = {}) {
     super()
     this.options = object.extend(DefaultIAviFormatOptions, options)
@@ -167,6 +177,21 @@ export default class IAviFormat extends IFormat {
       indexLoaded: false
     }
     formatContext.privateData = this.context
+    this.cacheAVPacket = nullptr
+  }
+
+  public async destroy(formatContext: AVIFormatContext) {
+    if (this.cacheAVPacket) {
+      destroyAVPacket(this.cacheAVPacket)
+      this.cacheAVPacket = nullptr
+    }
+    array.each(formatContext.streams, (stream) => {
+      const streamContext = stream.privData as AVIStreamContext
+      if (streamContext.filter) {
+        streamContext.filter.destroy()
+        streamContext.filter = null
+      }
+    })
   }
 
   private getStreamIndex(s: string) {
@@ -494,6 +519,28 @@ export default class IAviFormat extends IFormat {
                 ) {
                   logger.debug('overriding sample_size')
                   streamContext.dwSampleSize = 0
+                }
+                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3) {
+                  streamContext.filter = new Mp32RawFilter()
+                }
+                else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS) {
+                  streamContext.filter = new Dts2RawFilter()
+                }
+                else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AC3) {
+                  streamContext.filter = new Ac32RawFilter()
+                }
+                else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AAC) {
+                  // adts
+                  if (stream.codecpar.codecTag === 0x1600) {
+                    streamContext.filter = new ADTS2RawFilter()
+                  }
+                  // latm aac
+                  else if (stream.codecpar.codecTag === 0x1602) {
+                    streamContext.filter = new LATM2RawFilter()
+                  }
+                }
+                if (streamContext.filter) {
+                  streamContext.filter.init(addressof(stream.codecpar), addressof(stream.timeBase))
                 }
                 break
               }
@@ -1107,6 +1154,42 @@ export default class IAviFormat extends IFormat {
     if (!this.context.remaining) {
       this.context.currentIndex = -1
       this.context.packetSize = 0
+    }
+    if (streamContext.filter) {
+      let ret = 0
+      ret = streamContext.filter.sendAVPacket(avpacket)
+
+      if (ret < 0) {
+        logger.error('send avpacket to bsf failed')
+        return errorType.DATA_INVALID
+      }
+
+      ret = streamContext.filter.receiveAVPacket(avpacket)
+
+      if (ret < 0) {
+        logger.error('receive avpacket from bsf failed')
+        return errorType.DATA_INVALID
+      }
+
+      avpacket.timeBase.den = stream.timeBase.den
+      avpacket.timeBase.num = stream.timeBase.num
+      avpacket.streamIndex = stream.index
+
+      while (true) {
+        const avpacket = this.cacheAVPacket || createAVPacket()
+        ret = streamContext.filter.receiveAVPacket(avpacket)
+        if (ret === 0) {
+          avpacket.timeBase.den = stream.timeBase.den
+          avpacket.timeBase.num = stream.timeBase.num
+          avpacket.streamIndex = stream.index
+          formatContext.interval.packetBuffer.push(avpacket)
+          this.cacheAVPacket = nullptr
+        }
+        else {
+          this.cacheAVPacket = avpacket
+          break
+        }
+      }
     }
 
     return 0
