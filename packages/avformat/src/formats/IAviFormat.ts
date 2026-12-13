@@ -136,6 +136,8 @@ export default class IAviFormat extends IFormat {
 
   private options: IAviFormatOptions
 
+  private loadIndexDeferred: (() => Promise<int32>)[]
+
   constructor(options: IAviFormatOptions = {}) {
     super()
     this.options = object.extend(DefaultIAviFormatOptions, options)
@@ -191,6 +193,7 @@ export default class IAviFormat extends IFormat {
     this.context.riffEndPos = static_cast<int64>((await formatContext.ioReader.readUint32()) as uint32)
     this.context.riffEndPos += formatContext.ioReader.getPos()
     header = concatTypeArray(Uint8Array, [header, await formatContext.ioReader.readBuffer(4)])
+    this.loadIndexDeferred = []
 
     let signature: (string | number)[]
 
@@ -530,13 +533,16 @@ export default class IAviFormat extends IFormat {
           }
           case 'indx': {
             const pos = formatContext.ioReader.getPos()
-            if (formatContext.ioReader.flags & IOFlags.SEEKABLE && this.options.useOdml) {
+            const load = async () => {
+              const now = formatContext.ioReader.getPos()
+              await formatContext.ioReader.seek(pos)
               const currentDts: Record<int32, int64> = {}
               formatContext.streams.forEach((stream) => {
                 const streamContext = stream.privData as AVIStreamContext
                 currentDts[stream.index] = streamContext.currentDts
               })
               const ret = await this.readOdmlIndex(formatContext)
+              await formatContext.ioReader.seek(now)
               if (ret < 0) {
                 return ret
               }
@@ -544,6 +550,15 @@ export default class IAviFormat extends IFormat {
                 const streamContext = stream.privData as AVIStreamContext
                 streamContext.currentDts = currentDts[stream.index]
               })
+              return 0
+            }
+            if (this.options.useOdml) {
+              if (formatContext.ioReader.flags & IOFlags.SEEKABLE) {
+                this.loadIndexDeferred.push(load)
+              }
+              else {
+                await load()
+              }
             }
             await formatContext.ioReader.seek(pos + static_cast<int64>(size as uint32))
             break
@@ -631,8 +646,16 @@ export default class IAviFormat extends IFormat {
 
       await formatContext.ioReader.seek(this.context.moviList)
 
-      if (!this.context.indexLoaded) {
-        await this.loadIndex(formatContext)
+      if (!this.context.indexLoaded && !this.loadIndexDeferred.length) {
+        if (formatContext.ioReader.flags & IOFlags.SEEKABLE) {
+          this.loadIndexDeferred.push(async () => {
+            await this.loadIndex(formatContext)
+            return 0
+          })
+        }
+        else {
+          await this.loadIndex(formatContext)
+        }
       }
 
       if (this.context.dvDemux) {
@@ -1215,10 +1238,23 @@ export default class IAviFormat extends IFormat {
     }
 
     if (!this.context.indexLoaded) {
-      static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
+      if (!this.loadIndexDeferred.length) {
+        return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
+      }
+      this.context.indexLoaded = true
+      for (let fn of this.loadIndexDeferred) {
+        const ret = await fn()
+        if (ret) {
+          return static_cast<int64>(errorType.DATA_INVALID)
+        }
+      }
     }
 
     const streamContext = stream.privData as AVIStreamContext
+
+    if (!streamContext.samples?.length) {
+      return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
+    }
 
     let pos = NOPTS_VALUE_BIGINT
 
