@@ -33,7 +33,7 @@ import * as intwrite from '../util/intwrite'
 
 export default function encodedVideoChunk2AVPacket(chunk: EncodedVideoChunk, avpacket: pointer<AVPacket> = nullptr, metadata?: EncodedVideoChunkMetadata & {
   svc?: {
-    temporalLayerId: number
+    temporalLayerId?: number
   }
   alphaSideData?: BufferSource
 }) {

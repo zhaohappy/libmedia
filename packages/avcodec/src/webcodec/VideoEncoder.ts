@@ -121,7 +121,7 @@ export default class WebVideoEncoder {
 
   private async output(chunk: EncodedVideoChunk, metadata?: EncodedVideoChunkMetadata & {
     svc?: {
-      temporalLayerId: number
+      temporalLayerId?: number
     }
     alphaSideData?: BufferSource
   }) {

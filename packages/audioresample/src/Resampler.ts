@@ -54,13 +54,11 @@ export default class Resampler {
   private inputParameters: PCMParameters | undefined
   private outputParameters: PCMParameters | undefined
 
-  private opened: boolean
+  private opened: boolean = false
 
   constructor(options: ResamplerOptions) {
     this.options = options
-
     this.resampler = new WebAssemblyRunner(this.options.resource)
-
   }
 
   public async open(input: PCMParameters, output: PCMParameters): Promise<int32> {
