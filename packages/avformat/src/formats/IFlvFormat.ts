@@ -969,21 +969,9 @@ export default class IFlvFormat extends IFormat {
   }
 
   public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      avpacket.timeBase.den = this.options.useNanoTimestamp ? AV_NANO_TIME_BASE : AV_MILLI_TIME_BASE
-      avpacket.timeBase.num = 1
-      return await this.readAVPacket_(formatContext, avpacket)
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
-    }
+    avpacket.timeBase.den = this.options.useNanoTimestamp ? AV_NANO_TIME_BASE : AV_MILLI_TIME_BASE
+    avpacket.timeBase.num = 1
+    return this.readAVPacket_(formatContext, avpacket)
   }
 
   public async syncTag(formatContext: AVIFormatContext) {

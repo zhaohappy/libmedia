@@ -383,269 +383,257 @@ export default class IRtspFormat extends IFormat {
   }
 
   public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      while (true) {
-        const { data, interleaved } = await this.rtspSession.readPacket()
-        // rtcp
-        if (isRtcp(data)) {
-          this.handleRtcpPacket(formatContext, data, interleaved)
-        }
-        // rtp
-        else if (isRtp(data)) {
+    while (true) {
+      const { data, interleaved } = await this.rtspSession.readPacket()
+      // rtcp
+      if (isRtcp(data)) {
+        this.handleRtcpPacket(formatContext, data, interleaved)
+      }
+      // rtp
+      else if (isRtp(data)) {
 
-          const packet = parseRTPPacket(data)
+        const packet = parseRTPPacket(data)
 
-          const stream = formatContext.streams.find((stream) => {
-            const context = stream.privData as RtspStreamContext
-            return context.ssrc === packet.header.ssrc
+        const stream = formatContext.streams.find((stream) => {
+          const context = stream.privData as RtspStreamContext
+          return context.ssrc === packet.header.ssrc
               || context.interleaved === interleaved
               || context.payloadType === packet.header.payloadType
-          })
-          if (stream) {
-            const context = stream.privData as RtspStreamContext
-            context.queue.push(packet)
-            if (!context.ssrc) {
-              context.ssrc = packet.header.ssrc
-            }
-            let firstGot = false
+        })
+        if (stream) {
+          const context = stream.privData as RtspStreamContext
+          context.queue.push(packet)
+          if (!context.ssrc) {
+            context.ssrc = packet.header.ssrc
+          }
+          let firstGot = false
 
-            const handleVideoFrame = (frame: Uint8Array, isKey: boolean, pts: int64) => {
-              let p = !firstGot ? avpacket : createAVPacket()
+          const handleVideoFrame = (frame: Uint8Array, isKey: boolean, pts: int64) => {
+            let p = !firstGot ? avpacket : createAVPacket()
 
-              p.streamIndex = stream.index
-              p.timeBase = stream.timeBase
+            p.streamIndex = stream.index
+            p.timeBase = stream.timeBase
 
-              const data: pointer<uint8> = avMalloc(frame.length)
-              memcpyFromUint8Array(data, frame.length, frame)
-              addAVPacketData(p, data, frame.length)
-              p.dts = p.pts = pts
+            const data: pointer<uint8> = avMalloc(frame.length)
+            memcpyFromUint8Array(data, frame.length, frame)
+            addAVPacketData(p, data, frame.length)
+            p.dts = p.pts = pts
 
-              if (isKey) {
-                p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-                this.context.canOutputPacket = true
-              }
-
-              if (firstGot) {
-                formatContext.interval.packetBuffer.push(p)
-                p = nullptr
-              }
-              else {
-                firstGot = true
-              }
-
-              return p
-            }
-
-            const handleMultiAudioFrames = (frames: Uint8Array[], pts: int64, delta: int64 = 0n) => {
-              if (!frames.length) {
-                return
-              }
-
-              let p = !firstGot ? avpacket : createAVPacket()
-              p.streamIndex = stream.index
-              p.timeBase = stream.timeBase
-
-              const data: pointer<uint8> = avMalloc(frames[0].length)
-              memcpyFromUint8Array(data, frames[0].length, frames[0])
-              addAVPacketData(p, data, frames[0].length)
-              p.dts = p.pts = pts
+            if (isKey) {
               p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-
-              if (firstGot) {
-                formatContext.interval.packetBuffer.push(p)
-                p = nullptr
-              }
-              else {
-                firstGot = true
-              }
-              for (let i = 1; i < frames.length; i++) {
-                const p = createAVPacket()
-                p.streamIndex = stream.index
-                p.timeBase = stream.timeBase
-                p.dts = p.pts = pts + BigInt(i) * delta
-                p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-                const data: pointer<uint8> = avMalloc(frames[i].length)
-                memcpyFromUint8Array(data, frames[i].length, frames[i])
-                addAVPacketData(p, data, frames[i].length)
-                formatContext.interval.packetBuffer.push(p)
-              }
+              this.context.canOutputPacket = true
             }
 
-            const handleSingleAudioFrameWithFilter = (frame: Uint8Array, pts: int64) => {
-              let p = !firstGot ? avpacket : createAVPacket()
+            if (firstGot) {
+              formatContext.interval.packetBuffer.push(p)
+              p = nullptr
+            }
+            else {
+              firstGot = true
+            }
+
+            return p
+          }
+
+          const handleMultiAudioFrames = (frames: Uint8Array[], pts: int64, delta: int64 = 0n) => {
+            if (!frames.length) {
+              return
+            }
+
+            let p = !firstGot ? avpacket : createAVPacket()
+            p.streamIndex = stream.index
+            p.timeBase = stream.timeBase
+
+            const data: pointer<uint8> = avMalloc(frames[0].length)
+            memcpyFromUint8Array(data, frames[0].length, frames[0])
+            addAVPacketData(p, data, frames[0].length)
+            p.dts = p.pts = pts
+            p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+
+            if (firstGot) {
+              formatContext.interval.packetBuffer.push(p)
+              p = nullptr
+            }
+            else {
+              firstGot = true
+            }
+            for (let i = 1; i < frames.length; i++) {
+              const p = createAVPacket()
               p.streamIndex = stream.index
               p.timeBase = stream.timeBase
+              p.dts = p.pts = pts + BigInt(i) * delta
+              p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+              const data: pointer<uint8> = avMalloc(frames[i].length)
+              memcpyFromUint8Array(data, frames[i].length, frames[i])
+              addAVPacketData(p, data, frames[i].length)
+              formatContext.interval.packetBuffer.push(p)
+            }
+          }
 
-              const data: pointer<uint8> = avMalloc(frame.length)
-              memcpyFromUint8Array(data, frame.length, frame)
-              addAVPacketData(p, data, frame.length)
-              p.dts = p.pts = pts
+          const handleSingleAudioFrameWithFilter = (frame: Uint8Array, pts: int64) => {
+            let p = !firstGot ? avpacket : createAVPacket()
+            p.streamIndex = stream.index
+            p.timeBase = stream.timeBase
 
-              let ret = context.filter.sendAVPacket(p)
+            const data: pointer<uint8> = avMalloc(frame.length)
+            memcpyFromUint8Array(data, frame.length, frame)
+            addAVPacketData(p, data, frame.length)
+            p.dts = p.pts = pts
 
-              if (ret < 0) {
-                logger.fatal('send avpacket to bsf failed')
-                return errorType.DATA_INVALID
-              }
+            let ret = context.filter.sendAVPacket(p)
 
+            if (ret < 0) {
+              logger.fatal('send avpacket to bsf failed')
+              return errorType.DATA_INVALID
+            }
+
+            ret = context.filter.receiveAVPacket(p)
+            if (ret === errorType.EOF) {
+              return
+            }
+
+            p.timeBase = stream.timeBase
+            p.streamIndex = stream.index
+            p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+
+            if (firstGot) {
+              formatContext.interval.packetBuffer.push(p)
+              p = nullptr
+            }
+            else {
+              firstGot = true
+            }
+            while (true) {
+              const p = this.cacheAVPacket || createAVPacket()
               ret = context.filter.receiveAVPacket(p)
-              if (ret === errorType.EOF) {
-                return
-              }
-
-              p.timeBase = stream.timeBase
-              p.streamIndex = stream.index
-              p.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-
-              if (firstGot) {
+              if (ret === 0) {
+                p.timeBase = stream.timeBase
+                p.streamIndex = stream.index
                 formatContext.interval.packetBuffer.push(p)
-                p = nullptr
+                this.cacheAVPacket = nullptr
               }
               else {
-                firstGot = true
-              }
-              while (true) {
-                const p = this.cacheAVPacket || createAVPacket()
-                ret = context.filter.receiveAVPacket(p)
-                if (ret === 0) {
-                  p.timeBase = stream.timeBase
-                  p.streamIndex = stream.index
-                  formatContext.interval.packetBuffer.push(p)
-                  this.cacheAVPacket = nullptr
-                }
-                else {
-                  this.cacheAVPacket = p
-                  break
-                }
+                this.cacheAVPacket = p
+                break
               }
             }
+          }
 
-            while (context.queue.hasFrame()) {
-              const packets = context.queue.getFrame()
+          while (context.queue.hasFrame()) {
+            const packets = context.queue.getFrame()
 
-              if (!packets.length) {
-                continue
-              }
+            if (!packets.length) {
+              continue
+            }
 
-              const pts = this.getPacketPts(formatContext, stream, packets[0].header.timestamp)
+            const pts = this.getPacketPts(formatContext, stream, packets[0].header.timestamp)
 
-              if (stream.codecpar.codecType !== AVMediaType.AVMEDIA_TYPE_VIDEO
+            if (stream.codecpar.codecType !== AVMediaType.AVMEDIA_TYPE_VIDEO
                 && !this.context.canOutputPacket
-              ) {
+            ) {
+              continue
+            }
+
+            if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H264
+                || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_HEVC
+            ) {
+              const { nalus, isKey } = stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H264
+                ? depacketizer.h264(packets)
+                : depacketizer.hevc(packets, context.payloadContext as HEVCPayloadContext)
+
+              if (!nalus.length) {
                 continue
               }
 
-              if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H264
-                || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_HEVC
-              ) {
-                const { nalus, isKey } = stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_H264
-                  ? depacketizer.h264(packets)
-                  : depacketizer.hevc(packets, context.payloadContext as HEVCPayloadContext)
-
-                if (!nalus.length) {
-                  continue
-                }
-
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-
-                const frame = naluUtil.joinNaluByStartCode(nalus, 2)
-
-                const p = handleVideoFrame(frame, isKey, pts)
-                if (stream.codecpar.flags & AVCodecParameterFlags.AV_CODECPAR_FLAG_H26X_ANNEXB) {
-                  p.flags |= AVPacketFlags.AV_PKT_FLAG_H26X_ANNEXB
-                }
-                else {
-                  p.flags &= ~AVPacketFlags.AV_PKT_FLAG_H26X_ANNEXB
-                }
-                // 让 demuxer 去生成 dts
-                p.dts = NOPTS_VALUE_BIGINT
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
               }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AAC) {
-                const frames = depacketizer.mpeg4(packets, (stream.privData as RtspStreamContext).payloadContext as Mpeg4PayloadContext)
-                handleMultiAudioFrames(frames, pts, 1024n)
+
+              const frame = naluUtil.joinNaluByStartCode(nalus, 2)
+
+              const p = handleVideoFrame(frame, isKey, pts)
+              if (stream.codecpar.flags & AVCodecParameterFlags.AV_CODECPAR_FLAG_H26X_ANNEXB) {
+                p.flags |= AVPacketFlags.AV_PKT_FLAG_H26X_ANNEXB
               }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MPEG4) {
-                const frame = depacketizer.concat(packets)
-                const byte = frame[4]
-                const isKey = (byte >>> 6) === mpeg4.Mpeg4PictureType.I
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-                handleVideoFrame(frame, isKey, pts)
+              else {
+                p.flags &= ~AVPacketFlags.AV_PKT_FLAG_H26X_ANNEXB
               }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_PCM_ALAW
+              // 让 demuxer 去生成 dts
+              p.dts = NOPTS_VALUE_BIGINT
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AAC) {
+              const frames = depacketizer.mpeg4(packets, (stream.privData as RtspStreamContext).payloadContext as Mpeg4PayloadContext)
+              handleMultiAudioFrames(frames, pts, 1024n)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MPEG4) {
+              const frame = depacketizer.concat(packets)
+              const byte = frame[4]
+              const isKey = (byte >>> 6) === mpeg4.Mpeg4PictureType.I
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
+              }
+              handleVideoFrame(frame, isKey, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_PCM_ALAW
                 || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_PCM_MULAW
                 || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_ADPCM_G722
                 || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_PCM_S16BE
                 || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_OPUS
                 || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_SPEEX
-              ) {
-                const frame = depacketizer.concat(packets)
-                handleMultiAudioFrames([frame], pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3) {
-                const frame = depacketizer.mpeg12(packets, stream.codecpar.codecType)
-                if (stream.codecpar.profile === NOPTS_VALUE) {
-                  const layer = (frame[1] & 0x06) >> 1
-                  stream.codecpar.profile = mp3.getProfileByLayer(layer)
-                }
-                handleSingleAudioFrameWithFilter(frame, pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AC3) {
-                const frame = depacketizer.ac3(packets)
-                handleSingleAudioFrameWithFilter(frame, pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MPEG2VIDEO) {
-                const frame = depacketizer.mpeg12(packets, stream.codecpar.codecType)
-                const isKey = ((frame[5] >> 3) & 7) === mpegvideo.MpegVideoPictureType.I
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-                handleVideoFrame(frame, isKey, pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_VP8) {
-                const { payload, isKey } = depacketizer.vp8(packets)
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-                handleVideoFrame(payload, isKey, pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_VP9) {
-                const { payload, isKey } = depacketizer.vp9(packets)
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-                handleVideoFrame(payload, isKey, pts)
-              }
-              else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AV1) {
-                const { payload, isKey } = depacketizer.av1(packets)
-                if (!isKey && !this.context.canOutputPacket) {
-                  continue
-                }
-                handleVideoFrame(payload, isKey, pts)
-              }
+            ) {
+              const frame = depacketizer.concat(packets)
+              handleMultiAudioFrames([frame], pts)
             }
-            if (firstGot) {
-              return 0
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3) {
+              const frame = depacketizer.mpeg12(packets, stream.codecpar.codecType)
+              if (stream.codecpar.profile === NOPTS_VALUE) {
+                const layer = (frame[1] & 0x06) >> 1
+                stream.codecpar.profile = mp3.getProfileByLayer(layer)
+              }
+              handleSingleAudioFrameWithFilter(frame, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AC3) {
+              const frame = depacketizer.ac3(packets)
+              handleSingleAudioFrameWithFilter(frame, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MPEG2VIDEO) {
+              const frame = depacketizer.mpeg12(packets, stream.codecpar.codecType)
+              const isKey = ((frame[5] >> 3) & 7) === mpegvideo.MpegVideoPictureType.I
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
+              }
+              handleVideoFrame(frame, isKey, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_VP8) {
+              const { payload, isKey } = depacketizer.vp8(packets)
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
+              }
+              handleVideoFrame(payload, isKey, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_VP9) {
+              const { payload, isKey } = depacketizer.vp9(packets)
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
+              }
+              handleVideoFrame(payload, isKey, pts)
+            }
+            else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_AV1) {
+              const { payload, isKey } = depacketizer.av1(packets)
+              if (!isKey && !this.context.canOutputPacket) {
+                continue
+              }
+              handleVideoFrame(payload, isKey, pts)
             }
           }
-        }
-        else {
-          logger.warn('received invalid data')
+          if (firstGot) {
+            return 0
+          }
         }
       }
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
+      else {
+        logger.warn('received invalid data')
       }
-      return formatContext.ioReader.error
     }
   }
 

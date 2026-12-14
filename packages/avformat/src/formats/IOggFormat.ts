@@ -430,74 +430,62 @@ export default class IOggFormat extends IFormat {
 
     avpacket.pos = formatContext.ioReader.getPos()
 
-    try {
-      const payload = this.paddingPayload || await this.getNextSegment(formatContext)
-      if (this.paddingPayload) {
-        this.paddingPayload = null
+    const payload = this.paddingPayload || await this.getNextSegment(formatContext)
+    if (this.paddingPayload) {
+      this.paddingPayload = null
+    }
+
+    let pts = this.currentPts + ((this.page.granulePosition - this.currentPts) / static_cast<int64>(this.segCount) * static_cast<int64>(this.segIndex))
+
+    avpacket.dts = avpacket.pts = pts
+
+    if (!this.firstGranulePosition) {
+      this.firstGranulePosition = this.page.granulePosition
+    }
+
+    const stream: AVStream = formatContext.streams.find((stream) => {
+      return stream.privData && (stream.privData as IOggFormatPrivateData).serialNumber === this.page.serialNumber
+    })
+
+    if (stream) {
+      avpacket.streamIndex = stream.index
+      avpacket.timeBase.den = stream.timeBase.den
+      avpacket.timeBase.num = stream.timeBase.num
+      if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_AUDIO) {
+        avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
       }
+    }
+    else {
+      await this.createStream(formatContext, payload)
+      return this.readAVPacket(formatContext, avpacket)
+    }
 
-      let pts = this.currentPts + ((this.page.granulePosition - this.currentPts) / static_cast<int64>(this.segCount) * static_cast<int64>(this.segIndex))
+    const buffers: Uint8Array[] = [payload]
 
-      avpacket.dts = avpacket.pts = pts
-
-      if (!this.firstGranulePosition) {
-        this.firstGranulePosition = this.page.granulePosition
-      }
-
-      const stream: AVStream = formatContext.streams.find((stream) => {
-        return stream.privData && (stream.privData as IOggFormatPrivateData).serialNumber === this.page.serialNumber
-      })
-
-      if (stream) {
-        avpacket.streamIndex = stream.index
-        avpacket.timeBase.den = stream.timeBase.den
-        avpacket.timeBase.num = stream.timeBase.num
-        if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_AUDIO) {
-          avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+    while (this.curSegIndex < 0) {
+      try {
+        let next = await formatContext.ioReader.peekBuffer(6)
+        // 下一页是同一个 packet
+        if (next[5] & 0x01) {
+          buffers.push(await this.getNextSegment(formatContext))
         }
-      }
-      else {
-        await this.createStream(formatContext, payload)
-        return this.readAVPacket(formatContext, avpacket)
-      }
-
-      const buffers: Uint8Array[] = [payload]
-
-      while (this.curSegIndex < 0) {
-        try {
-          let next = await formatContext.ioReader.peekBuffer(6)
-          // 下一页是同一个 packet
-          if (next[5] & 0x01) {
-            buffers.push(await this.getNextSegment(formatContext))
-          }
-          else {
-            break
-          }
-        }
-        catch (error) {
+        else {
           break
         }
       }
-
-      const buffer = concatTypeArray(Uint8Array, buffers)
-
-      const len = buffer.length
-      const data: pointer<uint8> = avMalloc(len)
-      memcpyFromUint8Array(data, len, buffer)
-      addAVPacketData(avpacket, data, len)
-
-      return 0
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
+      catch (error) {
+        break
       }
-      return formatContext.ioReader.error
     }
+
+    const buffer = concatTypeArray(Uint8Array, buffers)
+
+    const len = buffer.length
+    const data: pointer<uint8> = avMalloc(len)
+    memcpyFromUint8Array(data, len, buffer)
+    addAVPacketData(avpacket, data, len)
+
+    return 0
   }
 
   private async syncPage(formatContext: AVIFormatContext) {

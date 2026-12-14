@@ -152,45 +152,32 @@ export default class IIVFFormat extends IFormat {
   }
 
   public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
+    const stream = formatContext.getStreamByMediaType(AVMediaType.AVMEDIA_TYPE_VIDEO)
 
-      const stream = formatContext.getStreamByMediaType(AVMediaType.AVMEDIA_TYPE_VIDEO)
+    if (stream) {
+      const pos = formatContext.ioReader.getPos()
+      const size = await formatContext.ioReader.readUint32()
+      const pts = await formatContext.ioReader.readUint64()
 
-      if (stream) {
-        const pos = formatContext.ioReader.getPos()
-        const size = await formatContext.ioReader.readUint32()
-        const pts = await formatContext.ioReader.readUint64()
+      const data: pointer<uint8> = avMalloc(size)
+      addAVPacketData(avpacket, data, size)
+      await formatContext.ioReader.readBuffer(size, mapSafeUint8Array(data, size))
 
-        const data: pointer<uint8> = avMalloc(size)
-        addAVPacketData(avpacket, data, size)
-        await formatContext.ioReader.readBuffer(size, mapSafeUint8Array(data, size))
+      avpacket.pos = pos
+      avpacket.pts = avpacket.dts = pts
+      avpacket.timeBase.den = this.header.denominator
+      avpacket.timeBase.num = this.header.numerator
+      avpacket.streamIndex = stream.index
 
-        avpacket.pos = pos
-        avpacket.pts = avpacket.dts = pts
-        avpacket.timeBase.den = this.header.denominator
-        avpacket.timeBase.num = this.header.numerator
-        avpacket.streamIndex = stream.index
-
-        if (stream.startTime === NOPTS_VALUE_BIGINT) {
-          stream.startTime = avpacket.pts || avpacket.dts
-        }
+      if (stream.startTime === NOPTS_VALUE_BIGINT) {
+        stream.startTime = avpacket.pts || avpacket.dts
       }
-      else {
-        return errorType.DATA_INVALID
-      }
-
-      return 0
     }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
+    else {
+      return errorType.DATA_INVALID
     }
+
+    return 0
   }
 
   public async seek(formatContext: AVIFormatContext, stream: AVStream, timestamp: int64, flags: int32): Promise<int64> {

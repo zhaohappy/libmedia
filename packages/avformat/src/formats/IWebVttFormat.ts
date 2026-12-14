@@ -247,32 +247,20 @@ export default class IWebVttFormat extends IFormat {
 
     if (formatContext.ioReader.flags & IOFlags.SLICE) {
       if (this.index >= this.queue.length) {
-        try {
-          const cue = await this.readCue(formatContext, stream.metadata[AVStreamMetadataKey.STYLES])
-          if (this.queue.length) {
-            const last = this.queue[this.queue.length - 1]
-            // hls 的 字幕可能会重复
-            if (last.startTs === cue.startTs
+        const cue = await this.readCue(formatContext, stream.metadata[AVStreamMetadataKey.STYLES])
+        if (this.queue.length) {
+          const last = this.queue[this.queue.length - 1]
+          // hls 的 字幕可能会重复
+          if (last.startTs === cue.startTs
               && last.endTs === cue.endTs
               && last.context === cue.context
-            ) {
-              return this.readAVPacket(formatContext, avpacket)
-            }
-          }
-          this.queue.push(cue)
-          stream.nbFrames++
-          stream.duration = cue.endTs
-        }
-        catch (error) {
-          if (formatContext.ioReader.error !== IOError.END
-            && formatContext.ioReader.error !== IOError.ABORT
-            && formatContext.ioReader.error !== IOError.NETWORK_ERROR
           ) {
-            logger.error(`read cue error, ${error}`)
-            return errorType.DATA_INVALID
+            return this.readAVPacket(formatContext, avpacket)
           }
-          return formatContext.ioReader.error
         }
+        this.queue.push(cue)
+        stream.nbFrames++
+        stream.duration = cue.endTs
       }
     }
     else {

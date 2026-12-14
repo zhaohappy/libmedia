@@ -494,66 +494,54 @@ export default class IIsobmffFormat extends IFormat {
   }
 
   public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      const hasSample = !!formatContext.streams.find((stream) => {
-        const context = stream.privData as IsobmffStreamContext
-        return context.samplesIndex?.length && context.sampleEnd === false
-      })
-      // 一些 fmp4 的 moov 里面存着一段样本
-      // 这里先判断有没有 sample
-      if (!hasSample && this.context.fragment && !this.context.currentFragment) {
-        while (!this.context.currentFragment) {
-          const pos = formatContext.ioReader.getPos()
-          const size = await formatContext.ioReader.readUint32()
-          const type = await formatContext.ioReader.readUint32()
+    const hasSample = !!formatContext.streams.find((stream) => {
+      const context = stream.privData as IsobmffStreamContext
+      return context.samplesIndex?.length && context.sampleEnd === false
+    })
+    // 一些 fmp4 的 moov 里面存着一段样本
+    // 这里先判断有没有 sample
+    if (!hasSample && this.context.fragment && !this.context.currentFragment) {
+      while (!this.context.currentFragment) {
+        const pos = formatContext.ioReader.getPos()
+        const size = await formatContext.ioReader.readUint32()
+        const type = await formatContext.ioReader.readUint32()
 
-          if (type === mktag(BoxType.MOOF)) {
-            this.context.currentFragment = {
-              pos: pos,
-              size,
-              sequence: 0,
-              tracks: [],
-              currentTrack: null
+        if (type === mktag(BoxType.MOOF)) {
+          this.context.currentFragment = {
+            pos: pos,
+            size,
+            sequence: 0,
+            tracks: [],
+            currentTrack: null
+          }
+
+          if (!this.context.firstMoof) {
+            this.context.firstMoof = pos
+          }
+
+          await iisobmff.readMoof(
+            formatContext.ioReader,
+            formatContext,
+            this.context,
+            {
+              type,
+              size: size - 8
             }
-
-            if (!this.context.firstMoof) {
-              this.context.firstMoof = pos
-            }
-
-            await iisobmff.readMoof(
-              formatContext.ioReader,
-              formatContext,
-              this.context,
-              {
-                type,
-                size: size - 8
-              }
-            )
-          }
-          else if (type === mktag(BoxType.MOOV)) {
-            await iisobmff.readMoov(formatContext.ioReader, formatContext, this.context, {
-              size: size - 8,
-              type
-            })
-          }
-          else {
-            await formatContext.ioReader.skip(size - 8)
-          }
+          )
+        }
+        else if (type === mktag(BoxType.MOOV)) {
+          await iisobmff.readMoov(formatContext.ioReader, formatContext, this.context, {
+            size: size - 8,
+            type
+          })
+        }
+        else {
+          await formatContext.ioReader.skip(size - 8)
         }
       }
+    }
 
-      return await this.readAVPacket_(formatContext, avpacket)
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
-    }
+    return this.readAVPacket_(formatContext, avpacket)
   }
 
 

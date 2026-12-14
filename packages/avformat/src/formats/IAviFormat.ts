@@ -1039,7 +1039,7 @@ export default class IAviFormat extends IFormat {
     }
   }
 
-  public async readAVPacket_(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
 
     if (this.context.currentIndex < 0) {
       if (this.context.nonInterleaved && formatContext.streams.length > 1) {
@@ -1193,22 +1193,6 @@ export default class IAviFormat extends IFormat {
     }
 
     return 0
-  }
-
-  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      return await this.readAVPacket_(formatContext, avpacket)
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-          && formatContext.ioReader.error !== IOError.ABORT
-          && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
-    }
   }
 
   private async syncChunk(formatContext: AVIFormatContext) {

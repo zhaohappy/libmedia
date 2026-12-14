@@ -469,7 +469,7 @@ export default class IMpegtsFormat extends IFormat {
     return this.handlePES(formatContext, avpacket, pes, stream)
   }
 
-  private async readAVPacket_(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
     if (this.context.ioEnd) {
 
       const end = () => {
@@ -517,13 +517,13 @@ export default class IMpegtsFormat extends IFormat {
       if (stream) {
         let ret = this.parsePESSlice(formatContext, avpacket, queue, stream)
         if (ret) {
-          return this.readAVPacket_(formatContext, avpacket)
+          return this.readAVPacket(formatContext, avpacket)
         }
         return ret
       }
       else {
         clearTSSliceQueue(queue)
-        return this.readAVPacket_(formatContext, avpacket)
+        return this.readAVPacket(formatContext, avpacket)
       }
     }
     else {
@@ -636,7 +636,7 @@ export default class IMpegtsFormat extends IFormat {
       catch (error) {
         if (formatContext.ioReader.error === IOError.END && !this.context.ioEnd) {
           this.context.ioEnd = true
-          return this.readAVPacket_(formatContext, avpacket)
+          return this.readAVPacket(formatContext, avpacket)
         }
         else if (formatContext.ioReader.error === IOError.END
           || formatContext.ioReader.error === IOError.ABORT
@@ -649,20 +649,6 @@ export default class IMpegtsFormat extends IFormat {
           return errorType.DATA_INVALID
         }
       }
-    }
-  }
-
-  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      return this.readAVPacket_(formatContext, avpacket)
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-      ) {
-        logger.error(error.message)
-      }
-      return formatContext.ioReader.error
     }
   }
 

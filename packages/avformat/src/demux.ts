@@ -766,7 +766,19 @@ export async function readAVPacket(formatContext: AVIFormatContext, avpacket: po
     return packetNeedRead(formatContext, avpacket)
   }
 
-  ret = await formatContext.iformat.readAVPacket(formatContext, avpacket)
+  try {
+    ret = await formatContext.iformat.readAVPacket(formatContext, avpacket)
+  }
+  catch (error) {
+    if (formatContext.ioReader.error !== IOError.END
+      && formatContext.ioReader.error !== IOError.ABORT
+      && formatContext.ioReader.error !== IOError.NETWORK_ERROR
+    ) {
+      logger.error(`read packet error, ${error}`)
+      ret = errorType.DATA_INVALID
+    }
+    ret = formatContext.ioReader.error
+  }
 
   if (ret !== 0) {
     unrefAVPacket(avpacket)
@@ -811,7 +823,20 @@ export async function seek(formatContext: AVIFormatContext, streamIndex: number,
 
   timestamp = avRescaleQ(timestamp, AV_MILLI_TIME_BASE_Q, stream.timeBase)
 
-  const ret = await formatContext.iformat.seek(formatContext, stream, timestamp, flags)
+  let ret: int64
+  try {
+    ret = await formatContext.iformat.seek(formatContext, stream, timestamp, flags)
+  }
+  catch (error) {
+    if (formatContext.ioReader.error !== IOError.END
+      && formatContext.ioReader.error !== IOError.ABORT
+      && formatContext.ioReader.error !== IOError.NETWORK_ERROR
+    ) {
+      logger.error(`seek packet error, ${error}`)
+      ret = static_cast<int64>(errorType.DATA_INVALID)
+    }
+    ret = static_cast<int64>(formatContext.ioReader.error)
+  }
 
   if (ret >= 0n) {
     array.each(formatContext.interval.packetBuffer, (avpacket) => {

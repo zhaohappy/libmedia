@@ -422,74 +422,62 @@ export default class IFlacFormat extends IFormat {
       return stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_AUDIO
     })
 
-    try {
-      let now = formatContext.ioReader.getPos()
+    let now = formatContext.ioReader.getPos()
 
-      if (now === this.context.fileSize) {
-        return IOError.END
+    if (now === this.context.fileSize) {
+      return IOError.END
+    }
+
+    this.context.bitReader.reset()
+
+    if (this.context.cacheBuffer) {
+      now = this.context.cachePos
+      if (this.context.cacheBuffer.length < MAX_FRAME_VERIFY_SIZE) {
+        this.context.cacheBuffer = concatTypeArray(
+          Uint8Array,
+          [
+            this.context.cacheBuffer,
+            await formatContext.ioReader.readBuffer(Math.min(PACKET_SIZE, static_cast<int32>(this.context.fileSize - formatContext.ioReader.getPos())))
+          ]
+        )
       }
+      this.context.bitReader.appendBuffer(this.context.cacheBuffer.subarray(0, MAX_FRAME_VERIFY_SIZE))
+    }
+    else {
+      this.context.bitReader.appendBuffer(await formatContext.ioReader.peekBuffer(MAX_FRAME_VERIFY_SIZE))
+    }
 
-      this.context.bitReader.reset()
+    if (decodeFrameHeader(this.context.bitReader, this.context.frameInfo) < 0) {
+      return errorType.DATA_INVALID
+    }
 
-      if (this.context.cacheBuffer) {
-        now = this.context.cachePos
-        if (this.context.cacheBuffer.length < MAX_FRAME_VERIFY_SIZE) {
-          this.context.cacheBuffer = concatTypeArray(
-            Uint8Array,
-            [
-              this.context.cacheBuffer,
-              await formatContext.ioReader.readBuffer(Math.min(PACKET_SIZE, static_cast<int32>(this.context.fileSize - formatContext.ioReader.getPos())))
-            ]
-          )
-        }
-        this.context.bitReader.appendBuffer(this.context.cacheBuffer.subarray(0, MAX_FRAME_VERIFY_SIZE))
-      }
-      else {
-        this.context.bitReader.appendBuffer(await formatContext.ioReader.peekBuffer(MAX_FRAME_VERIFY_SIZE))
-      }
+    const nextFrame = await this.getNextFrame(formatContext)
 
-      if (decodeFrameHeader(this.context.bitReader, this.context.frameInfo) < 0) {
-        return errorType.DATA_INVALID
-      }
+    const data: pointer<uint8> = avMalloc(nextFrame.length)
+    memcpyFromUint8Array(data, nextFrame.length, nextFrame)
+    addAVPacketData(avpacket, data, nextFrame.length)
 
-      const nextFrame = await this.getNextFrame(formatContext)
+    avpacket.pos = now
+    avpacket.streamIndex = stream.index
+    avpacket.timeBase.den = stream.timeBase.den
+    avpacket.timeBase.num = stream.timeBase.num
+    avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+    avpacket.duration = static_cast<int64>(this.context.frameInfo.blocksize)
+    avpacket.dts = avpacket.pts = this.context.frameInfo.isVarSize
+      ? this.context.frameInfo.frameOrSampleNum
+      : this.context.frameInfo.frameOrSampleNum * static_cast<int64>(this.context.frameInfo.blocksize)
 
-      const data: pointer<uint8> = avMalloc(nextFrame.length)
-      memcpyFromUint8Array(data, nextFrame.length, nextFrame)
-      addAVPacketData(avpacket, data, nextFrame.length)
-
-      avpacket.pos = now
-      avpacket.streamIndex = stream.index
-      avpacket.timeBase.den = stream.timeBase.den
-      avpacket.timeBase.num = stream.timeBase.num
-      avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-      avpacket.duration = static_cast<int64>(this.context.frameInfo.blocksize)
-      avpacket.dts = avpacket.pts = this.context.frameInfo.isVarSize
-        ? this.context.frameInfo.frameOrSampleNum
-        : this.context.frameInfo.frameOrSampleNum * static_cast<int64>(this.context.frameInfo.blocksize)
-
-      if (!this.context.frameInfo.isVarSize
+    if (!this.context.frameInfo.isVarSize
         && formatContext.ioReader.getPos() === this.context.fileSize
-      ) {
-        avpacket.dts = avpacket.pts = this.context.frameInfo.frameOrSampleNum * static_cast<int64>(this.context.streamInfo.minimumBlockSize)
-      }
-
-      if (this.context.isVarSize < 0) {
-        this.context.isVarSize = this.context.frameInfo.isVarSize
-      }
-
-      return 0
+    ) {
+      avpacket.dts = avpacket.pts = this.context.frameInfo.frameOrSampleNum * static_cast<int64>(this.context.streamInfo.minimumBlockSize)
     }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
+
+    if (this.context.isVarSize < 0) {
+      this.context.isVarSize = this.context.frameInfo.isVarSize
     }
+
+    return 0
   }
 
   private async syncFrame(formatContext: AVIFormatContext) {

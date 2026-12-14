@@ -355,44 +355,33 @@ export default class IMp3Format extends IFormat {
       return IOError.END
     }
 
-    try {
-
-      if (formatContext.ioReader.flags & IOFlags.SLICE) {
-        await this.parseID3(formatContext, stream)
-      }
-
-      frameHeader.parse(mp3Context.frameHeader, await formatContext.ioReader.peekUint32())
-
-      if (mp3Context.frameHeader.layer === 0 || mp3Context.frameHeader.version === 1) {
-        return errorType.DATA_INVALID
-      }
-
-      const frameLength = frameHeader.getFrameLength(mp3Context.frameHeader, stream.codecpar.sampleRate)
-      const frameSize = mp3.getFrameSizeByVersionLayer(mp3Context.frameHeader.version, mp3Context.frameHeader.layer)
-
-      avpacket.size = frameLength
-      avpacket.pos = pos
-      avpacket.streamIndex = stream.index
-      avpacket.timeBase = stream.timeBase
-      avpacket.duration = static_cast<int64>(frameSize)
-      avpacket.dts = avpacket.pts = mp3Context.nextDTS
-      avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-
-      mp3Context.nextDTS += static_cast<int64>(frameSize)
-
-      const data: pointer<uint8> = avMalloc(frameLength)
-      addAVPacketData(avpacket, data, frameLength)
-      await formatContext.ioReader.readBuffer(frameLength, mapSafeUint8Array(data, frameLength))
-      return 0
+    if (formatContext.ioReader.flags & IOFlags.SLICE) {
+      await this.parseID3(formatContext, stream)
     }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-      ) {
-        logger.error(error.message)
-      }
-      return formatContext.ioReader.error
+
+    frameHeader.parse(mp3Context.frameHeader, await formatContext.ioReader.peekUint32())
+
+    if (mp3Context.frameHeader.layer === 0 || mp3Context.frameHeader.version === 1) {
+      return errorType.DATA_INVALID
     }
+
+    const frameLength = frameHeader.getFrameLength(mp3Context.frameHeader, stream.codecpar.sampleRate)
+    const frameSize = mp3.getFrameSizeByVersionLayer(mp3Context.frameHeader.version, mp3Context.frameHeader.layer)
+
+    avpacket.size = frameLength
+    avpacket.pos = pos
+    avpacket.streamIndex = stream.index
+    avpacket.timeBase = stream.timeBase
+    avpacket.duration = static_cast<int64>(frameSize)
+    avpacket.dts = avpacket.pts = mp3Context.nextDTS
+    avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+
+    mp3Context.nextDTS += static_cast<int64>(frameSize)
+
+    const data: pointer<uint8> = avMalloc(frameLength)
+    addAVPacketData(avpacket, data, frameLength)
+    await formatContext.ioReader.readBuffer(frameLength, mapSafeUint8Array(data, frameLength))
+    return 0
   }
 
   private async syncToFrame(formatContext: AVIFormatContext) {

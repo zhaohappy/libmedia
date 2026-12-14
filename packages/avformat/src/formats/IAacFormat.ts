@@ -370,166 +370,153 @@ export default class IAacFormat extends IFormat {
       return stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_AUDIO
     })
 
-    try {
-
-      if (formatContext.ioReader.flags & IOFlags.SLICE) {
-        let transportStreamTimestamp = await this.parseTransportStreamTimestamp(formatContext)
-        if (is.bigint(transportStreamTimestamp)) {
-          this.currentPts = avRescaleQ(
-            transportStreamTimestamp,
-            {
-              num: 1,
-              den: 90000
-            },
-            stream.timeBase
-          )
-        }
-      }
-
-      let now = formatContext.ioReader.getPos()
-      let nextFrame: Uint8Array
-
-      if (this.frameType === FrameType.ADIF) {
-        let len = PACKET_SIZE
-        if (this.pendingData) {
-          now = this.pendingPos
-          nextFrame = this.pendingData.subarray(0, len)
-          len -= nextFrame.length
-          if (nextFrame.length < this.pendingData.length) {
-            this.pendingData = this.pendingData.subarray(nextFrame.length)
-            this.pendingPos += static_cast<int64>(nextFrame.length as uint32)
-          }
-          else {
-            this.pendingData = null
-          }
-        }
-        if (len) {
-          const remainLen = Math.min(len, static_cast<int32>(this.fileSize - now))
-          const remain = remainLen ? await formatContext.ioReader.readBuffer(remainLen) : undefined
-          if (nextFrame && remain) {
-            nextFrame = concatTypeArray(Uint8Array, [nextFrame, remain])
-          }
-          else if (remain) {
-            nextFrame = remain
-          }
-        }
-        if (!nextFrame) {
-          return IOError.END
-        }
-        const data: pointer<uint8> = avMalloc(nextFrame.length)
-        memcpyFromUint8Array(data, nextFrame.length, nextFrame)
-        addAVPacketData(avpacket, data, nextFrame.length)
-        avpacket.duration = static_cast<int64>(PACKET_SIZE)
-        avpacket.pos = now
-      }
-      else if (this.frameType === FrameType.ADTS) {
-        const header = await formatContext.ioReader.readBuffer(7)
-
-        const protectionAbsent = header[1] & 0x01
-
-        const profile = ((header[2] & 0xC0) >>> 6) + 1
-        const samplingFrequencyIndex = (header[2] & 0x3C) >>> 2
-        const channelConfiguration = ((header[2] & 0x01) << 2) | ((header[3] & 0xC0) >>> 6)
-
-        const sampleRate = aac.MPEG4SamplingFrequencies[samplingFrequencyIndex]
-        const channels = aac.MPEG4Channels[channelConfiguration]
-
-        if (this.streamMuxConfig.profile !== profile
-          || this.streamMuxConfig.sampleRate !== sampleRate
-          || this.streamMuxConfig.channels !== channels
-        ) {
-          this.streamMuxConfig.profile = profile
-          this.streamMuxConfig.sampleRate = sampleRate
-          this.streamMuxConfig.channels = channels
-
-          const extradata = aac.avCodecParameters2Extradata({
-            profile,
-            sampleRate,
-            chLayout: {
-              nbChannels: channels
-            }
-          })
-          const data = avMalloc(extradata.length)
-          memcpyFromUint8Array(data, extradata.length, extradata)
-          addAVPacketSideData(avpacket, AVPacketSideDataType.AV_PKT_DATA_NEW_EXTRADATA, data, extradata.length)
-        }
-
-        const aacFrameLength = ((header[3] & 0x03) << 11)
-          | (header[4] << 3)
-          | ((header[5] & 0xE0) >>> 5)
-
-        const numberOfRawDataBlocksInFrame = header[6] & 0x03
-
-        let adtsHeaderLength = protectionAbsent === 1 ? 7 : 9
-        let adtsFramePayloadLength = aacFrameLength - adtsHeaderLength
-
-        if (adtsHeaderLength === 9) {
-          await formatContext.ioReader.skip(2)
-        }
-
-        const duration = avRescaleQ(
-          static_cast<int64>((numberOfRawDataBlocksInFrame + 1) * 1024 / this.encodeSampleRate * AV_TIME_BASE),
-          AV_TIME_BASE_Q,
+    if (formatContext.ioReader.flags & IOFlags.SLICE) {
+      let transportStreamTimestamp = await this.parseTransportStreamTimestamp(formatContext)
+      if (is.bigint(transportStreamTimestamp)) {
+        this.currentPts = avRescaleQ(
+          transportStreamTimestamp,
+          {
+            num: 1,
+            den: 90000
+          },
           stream.timeBase
         )
-        avpacket.duration = duration
-
-        nextFrame = await formatContext.ioReader.readBuffer(adtsFramePayloadLength)
-
-        const data: pointer<uint8> = avMalloc(nextFrame.length)
-        memcpyFromUint8Array(data, nextFrame.length, nextFrame)
-        addAVPacketData(avpacket, data, nextFrame.length)
-        avpacket.pos = now
       }
-      else if (this.frameType === FrameType.LATM) {
-        if (now === this.fileSize) {
-          return IOError.END
-        }
-        while (true) {
-          let ret = this.latmFilter.receiveAVPacket(avpacket)
-          if (ret === errorType.EOF) {
-            if (formatContext.ioReader.getPos() === this.fileSize) {
-              return IOError.END
-            }
-            avpacket.pos = formatContext.ioReader.getPos()
-            nextFrame = await formatContext.ioReader.readBuffer(Math.min(PACKET_SIZE, static_cast<int32>(this.fileSize - now)))
-            const data: pointer<uint8> = avMalloc(nextFrame.length)
-            memcpyFromUint8Array(data, nextFrame.length, nextFrame)
-            addAVPacketData(avpacket, data, nextFrame.length)
-            this.latmFilter.sendAVPacket(avpacket)
-            continue
-          }
-          else if (ret < 0) {
-            return ret
-          }
-          else {
-            avpacket.duration = 1024n
-            avpacket.pos = this.currentPos
-            this.currentPos += static_cast<int64>(avpacket.size)
-            break
-          }
-        }
-      }
-
-      avpacket.streamIndex = stream.index
-      avpacket.timeBase.den = stream.timeBase.den
-      avpacket.timeBase.num = stream.timeBase.num
-      avpacket.dts = avpacket.pts = this.currentPts
-      avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
-      this.currentPts += avpacket.duration
-
-      return 0
     }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
+
+    let now = formatContext.ioReader.getPos()
+    let nextFrame: Uint8Array
+
+    if (this.frameType === FrameType.ADIF) {
+      let len = PACKET_SIZE
+      if (this.pendingData) {
+        now = this.pendingPos
+        nextFrame = this.pendingData.subarray(0, len)
+        len -= nextFrame.length
+        if (nextFrame.length < this.pendingData.length) {
+          this.pendingData = this.pendingData.subarray(nextFrame.length)
+          this.pendingPos += static_cast<int64>(nextFrame.length as uint32)
+        }
+        else {
+          this.pendingData = null
+        }
+      }
+      if (len) {
+        const remainLen = Math.min(len, static_cast<int32>(this.fileSize - now))
+        const remain = remainLen ? await formatContext.ioReader.readBuffer(remainLen) : undefined
+        if (nextFrame && remain) {
+          nextFrame = concatTypeArray(Uint8Array, [nextFrame, remain])
+        }
+        else if (remain) {
+          nextFrame = remain
+        }
+      }
+      if (!nextFrame) {
+        return IOError.END
+      }
+      const data: pointer<uint8> = avMalloc(nextFrame.length)
+      memcpyFromUint8Array(data, nextFrame.length, nextFrame)
+      addAVPacketData(avpacket, data, nextFrame.length)
+      avpacket.duration = static_cast<int64>(PACKET_SIZE)
+      avpacket.pos = now
+    }
+    else if (this.frameType === FrameType.ADTS) {
+      const header = await formatContext.ioReader.readBuffer(7)
+
+      const protectionAbsent = header[1] & 0x01
+
+      const profile = ((header[2] & 0xC0) >>> 6) + 1
+      const samplingFrequencyIndex = (header[2] & 0x3C) >>> 2
+      const channelConfiguration = ((header[2] & 0x01) << 2) | ((header[3] & 0xC0) >>> 6)
+
+      const sampleRate = aac.MPEG4SamplingFrequencies[samplingFrequencyIndex]
+      const channels = aac.MPEG4Channels[channelConfiguration]
+
+      if (this.streamMuxConfig.profile !== profile
+        || this.streamMuxConfig.sampleRate !== sampleRate
+        || this.streamMuxConfig.channels !== channels
       ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
+        this.streamMuxConfig.profile = profile
+        this.streamMuxConfig.sampleRate = sampleRate
+        this.streamMuxConfig.channels = channels
+
+        const extradata = aac.avCodecParameters2Extradata({
+          profile,
+          sampleRate,
+          chLayout: {
+            nbChannels: channels
+          }
+        })
+        const data = avMalloc(extradata.length)
+        memcpyFromUint8Array(data, extradata.length, extradata)
+        addAVPacketSideData(avpacket, AVPacketSideDataType.AV_PKT_DATA_NEW_EXTRADATA, data, extradata.length)
       }
-      return formatContext.ioReader.error
+
+      const aacFrameLength = ((header[3] & 0x03) << 11)
+        | (header[4] << 3)
+        | ((header[5] & 0xE0) >>> 5)
+
+      const numberOfRawDataBlocksInFrame = header[6] & 0x03
+
+      let adtsHeaderLength = protectionAbsent === 1 ? 7 : 9
+      let adtsFramePayloadLength = aacFrameLength - adtsHeaderLength
+
+      if (adtsHeaderLength === 9) {
+        await formatContext.ioReader.skip(2)
+      }
+
+      const duration = avRescaleQ(
+        static_cast<int64>((numberOfRawDataBlocksInFrame + 1) * 1024 / this.encodeSampleRate * AV_TIME_BASE),
+        AV_TIME_BASE_Q,
+        stream.timeBase
+      )
+      avpacket.duration = duration
+
+      nextFrame = await formatContext.ioReader.readBuffer(adtsFramePayloadLength)
+
+      const data: pointer<uint8> = avMalloc(nextFrame.length)
+      memcpyFromUint8Array(data, nextFrame.length, nextFrame)
+      addAVPacketData(avpacket, data, nextFrame.length)
+      avpacket.pos = now
     }
+    else if (this.frameType === FrameType.LATM) {
+      if (now === this.fileSize) {
+        return IOError.END
+      }
+      while (true) {
+        let ret = this.latmFilter.receiveAVPacket(avpacket)
+        if (ret === errorType.EOF) {
+          if (formatContext.ioReader.getPos() === this.fileSize) {
+            return IOError.END
+          }
+          avpacket.pos = formatContext.ioReader.getPos()
+          nextFrame = await formatContext.ioReader.readBuffer(Math.min(PACKET_SIZE, static_cast<int32>(this.fileSize - now)))
+          const data: pointer<uint8> = avMalloc(nextFrame.length)
+          memcpyFromUint8Array(data, nextFrame.length, nextFrame)
+          addAVPacketData(avpacket, data, nextFrame.length)
+          this.latmFilter.sendAVPacket(avpacket)
+          continue
+        }
+        else if (ret < 0) {
+          return ret
+        }
+        else {
+          avpacket.duration = 1024n
+          avpacket.pos = this.currentPos
+          this.currentPos += static_cast<int64>(avpacket.size)
+          break
+        }
+      }
+    }
+
+    avpacket.streamIndex = stream.index
+    avpacket.timeBase.den = stream.timeBase.den
+    avpacket.timeBase.num = stream.timeBase.num
+    avpacket.dts = avpacket.pts = this.currentPts
+    avpacket.flags |= AVPacketFlags.AV_PKT_FLAG_KEY
+    this.currentPts += avpacket.duration
+
+    return 0
   }
 
   private async syncFrame(formatContext: AVIFormatContext) {

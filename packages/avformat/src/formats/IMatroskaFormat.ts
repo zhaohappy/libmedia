@@ -1066,21 +1066,21 @@ export default class IMatroskaFormat extends IFormat {
     }
   }
 
-  private async readAVPacket_(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
 
     const now = formatContext.ioReader.getPos()
     const id = await readEbmlId(formatContext, this.context.header.maxIdLength)
 
     if (id === errorType.DATA_INVALID) {
       await this.syncTopLevelElement(formatContext)
-      return this.readAVPacket_(formatContext, avpacket)
+      return this.readAVPacket(formatContext, avpacket)
     }
 
     const length = await readVInt64(formatContext.ioReader, this.context.header.maxSizeLength)
 
     if (length === static_cast<int64>(errorType.DATA_INVALID)) {
       await this.syncTopLevelElement(formatContext)
-      return this.readAVPacket_(formatContext, avpacket)
+      return this.readAVPacket(formatContext, avpacket)
     }
 
     if (id === EBMLId.CLUSTER) {
@@ -1101,7 +1101,7 @@ export default class IMatroskaFormat extends IFormat {
       }
       let ret = await this.parseBlock(formatContext, avpacket)
       if (ret === errorType.EAGAIN) {
-        return this.readAVPacket_(formatContext, avpacket)
+        return this.readAVPacket(formatContext, avpacket)
       }
       else if (ret < 0) {
         return ret
@@ -1115,7 +1115,7 @@ export default class IMatroskaFormat extends IFormat {
       }
       let ret = await this.parseBlock(formatContext, avpacket)
       if (ret === errorType.EAGAIN) {
-        return this.readAVPacket_(formatContext, avpacket)
+        return this.readAVPacket(formatContext, avpacket)
       }
       else if (ret < 0) {
         return ret
@@ -1130,7 +1130,7 @@ export default class IMatroskaFormat extends IFormat {
       )
       let ret = await this.parseBlock(formatContext, avpacket)
       if (ret === errorType.EAGAIN) {
-        return this.readAVPacket_(formatContext, avpacket)
+        return this.readAVPacket(formatContext, avpacket)
       }
       else if (ret < 0) {
         return ret
@@ -1145,29 +1145,13 @@ export default class IMatroskaFormat extends IFormat {
       || id === EBMLId.SEEK_HEAD
     ) {
       await formatContext.ioReader.skip(static_cast<int32>(length))
-      return this.readAVPacket_(formatContext, avpacket)
+      return this.readAVPacket(formatContext, avpacket)
     }
     else {
       await this.syncTopLevelElement(formatContext)
-      return this.readAVPacket_(formatContext, avpacket)
+      return this.readAVPacket(formatContext, avpacket)
     }
     return 0
-  }
-
-  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
-    try {
-      return await this.readAVPacket_(formatContext, avpacket)
-    }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
-    }
   }
 
   private async syncTopLevelElement(formatContext: AVIFormatContext, analyzeCount: int32 = 3) {

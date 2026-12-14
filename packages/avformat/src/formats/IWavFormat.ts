@@ -221,38 +221,25 @@ export default class IWavFormat extends IFormat {
       return stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_AUDIO
     })
 
-    try {
-
-      let length = (PACKET_SAMPLE_COUNT * stream.codecpar.chLayout.nbChannels * pcm.getBitsPerSample(stream.codecpar.codecId)) >>> 3
-      const remainingLength = (this.pcmStartPos + this.dataSize) - formatContext.ioReader.getPos()
-      if (length > remainingLength) {
-        length = static_cast<double>(remainingLength as uint64)
-      }
-
-      const data: pointer<uint8> = avMalloc(length)
-      addAVPacketData(avpacket, data, length)
-      avpacket.dts = avpacket.pts = this.currentPts
-      avpacket.pos = formatContext.ioReader.getPos()
-      await formatContext.ioReader.readBuffer(length, mapSafeUint8Array(data, length))
-      avpacket.streamIndex = stream.index
-      avpacket.timeBase.den = stream.timeBase.den
-      avpacket.timeBase.num = stream.timeBase.num
-      const sampleCount = ((length << 3) / stream.codecpar.chLayout.nbChannels / pcm.getBitsPerSample(stream.codecpar.codecId)) >>> 0
-      avpacket.duration = static_cast<int64>(sampleCount as uint32)
-
-      this.currentPts += avpacket.duration
-      return 0
+    let length = (PACKET_SAMPLE_COUNT * stream.codecpar.chLayout.nbChannels * pcm.getBitsPerSample(stream.codecpar.codecId)) >>> 3
+    const remainingLength = (this.pcmStartPos + this.dataSize) - formatContext.ioReader.getPos()
+    if (length > remainingLength) {
+      length = static_cast<double>(remainingLength as uint64)
     }
-    catch (error) {
-      if (formatContext.ioReader.error !== IOError.END
-        && formatContext.ioReader.error !== IOError.ABORT
-        && formatContext.ioReader.error !== IOError.NETWORK_ERROR
-      ) {
-        logger.error(`read packet error, ${error}`)
-        return errorType.DATA_INVALID
-      }
-      return formatContext.ioReader.error
-    }
+
+    const data: pointer<uint8> = avMalloc(length)
+    addAVPacketData(avpacket, data, length)
+    avpacket.dts = avpacket.pts = this.currentPts
+    avpacket.pos = formatContext.ioReader.getPos()
+    await formatContext.ioReader.readBuffer(length, mapSafeUint8Array(data, length))
+    avpacket.streamIndex = stream.index
+    avpacket.timeBase.den = stream.timeBase.den
+    avpacket.timeBase.num = stream.timeBase.num
+    const sampleCount = ((length << 3) / stream.codecpar.chLayout.nbChannels / pcm.getBitsPerSample(stream.codecpar.codecId)) >>> 0
+    avpacket.duration = static_cast<int64>(sampleCount as uint32)
+
+    this.currentPts += avpacket.duration
+    return 0
   }
 
   public async seek(formatContext: AVIFormatContext, stream: AVStream, timestamp: int64, flags: int32): Promise<int64> {
