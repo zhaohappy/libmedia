@@ -456,6 +456,16 @@ export default class IOPipeline extends Pipeline {
     return this.createTask(options)
   }
 
+  public async stop(id: string): Promise<void> {
+    const task = this.tasks.get(id)
+    if (task) {
+      await task.ioLoader.stop().catch((error) => {
+        logger.warn(`stop ioloader error: ${error}, we will ignore it`)
+      })
+      logger.debug(`stop task, taskId: ${id}`)
+    }
+  }
+
   public async unregisterTask(id: string): Promise<void> {
     const task = this.tasks.get(id)
     if (task) {

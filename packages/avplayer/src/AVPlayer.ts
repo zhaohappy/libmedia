@@ -3253,6 +3253,15 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       resolve = r
     })
 
+    if (this.ioIPCPort) {
+      await (this.source as CustomIOLoader).stop().catch((error) => {
+        logger.error(`stop custom ioloader error, ${error}`)
+      })
+    }
+    else if (AVPlayer.IOThread) {
+      await AVPlayer.IOThread.stop(this.taskId)
+    }
+
     if (this.audioSourceNode) {
       // 正在 seeking 先 stop 防止 audioSourceNode 阻塞
       if (this.status === AVPlayerStatus.SEEKING) {
@@ -3297,15 +3306,13 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       }
       await AVPlayer.DemuxerThread.unregisterTask(this.taskId)
     }
-    if (AVPlayer.IOThread) {
-      await AVPlayer.IOThread.unregisterTask(this.taskId)
-    }
+
     if (this.ioIPCPort) {
-      await (this.source as CustomIOLoader).stop().catch((error) => {
-        logger.error(`stop custom ioloader error, ${error}`)
-      })
       this.ioIPCPort.destroy()
       this.ioIPCPort = null
+    }
+    else if (AVPlayer.IOThread) {
+      await AVPlayer.IOThread.unregisterTask(this.taskId)
     }
 
     for (let i = 0; i < this.externalSubtitleTasks.length; i++) {
