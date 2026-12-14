@@ -1012,6 +1012,7 @@ export default class MSEPipeline extends Pipeline {
     resource.startTimestamp = 0n
     resource.frontBuffered = false
     resource.seekSync = null
+    resource.timestampOffsetUpdated = false
 
     if (resource.loop) {
       resource.loop.destroy()
@@ -1757,7 +1758,7 @@ export default class MSEPipeline extends Pipeline {
     }
   }
 
-  public async restart(taskId: string) {
+  public async restart(taskId: string, startTimestamp: int64 = 0n) {
     const task = this.tasks.get(taskId)
     if (task) {
       if (task.audio) {
@@ -1769,9 +1770,11 @@ export default class MSEPipeline extends Pipeline {
 
       const mediaSource = new (getMediaSource())()
 
-      mediaSource.onsourceopen = this.getSourceOpenHandler(task)
+      mediaSource.onsourceopen = this.getSourceOpenHandler(task, startTimestamp)
 
       task.mediaSource = mediaSource
+
+      logger.debug(`restart MediaSource, taskId: ${taskId}`)
     }
   }
 
