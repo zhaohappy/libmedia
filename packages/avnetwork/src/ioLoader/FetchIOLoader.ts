@@ -294,7 +294,7 @@ export default class FetchIOLoader extends IOLoader {
         params.headers[key] = value
       })
     }
-    const requestsRange = !this.options.isLive && !this.options.disableSegment
+    const requestsRange = !this.options.isLive && (!this.options.disableSegment || resuming)
     if (requestsRange) {
       params.headers['range'] = `bytes=${this.startBytes}-${this.endBytes >= 0 ? this.endBytes : ''}`
     }
@@ -339,7 +339,8 @@ export default class FetchIOLoader extends IOLoader {
           const end = range ? Number(range[2]) : -1
           // Cross-origin responses may hide Content-Range. A resumed read must verify its offset.
           const invalidRange = contentRange === null
-            ? resuming && this.startBytes > 0
+            // 没有 contentRange 默认返回范围正确，让 demux 层去检查错误，否则跨域 url 的断点请求就没有了
+            ? false
             : !range || Number(range[1]) !== this.startBytes || !Number.isSafeInteger(end) || end < this.startBytes
               || (this.endBytes >= 0 && end > this.endBytes)
               || (range[3] !== '*' && end >= Number(range[3]))
@@ -396,7 +397,7 @@ export default class FetchIOLoader extends IOLoader {
     if (currentOffset === 0) {
       return true
     }
-    return !this.options.isLive && !this.options.disableSegment && this.supportRange
+    return !this.options.isLive && this.supportRange
   }
 
   private async resetReader() {
