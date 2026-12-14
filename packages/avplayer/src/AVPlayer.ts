@@ -1199,6 +1199,10 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       }
     }
 
+    if (seekedTimestamp < 0n) {
+      return false
+    }
+
     this.fire(eventType.TIME, [timestamp])
 
     if (defined(ENABLE_MSE) && this.useMSE) {
@@ -1278,6 +1282,7 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       this.subtitleRender.reset()
       this.subtitleRender.start()
     }
+    return true
   }
 
   private async handleEnded() {
@@ -2675,7 +2680,9 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         return
       }
       logger.info('replay to 0n because of player status is ended')
-      await this.replayTo(0n)
+      if (!await this.replayTo(0n)) {
+        throw new Error('Could not replay the source')
+      }
       this.status = AVPlayerStatus.PLAYED
       this.fire(eventType.PLAYED)
       return
@@ -3061,6 +3068,7 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       this.subtitleRender.reset()
       this.subtitleRender.start()
     }
+    return seekedTimestamp >= 0n ? (seekedTimestamp > timestamp ? seekedTimestamp : timestamp) : null
   }
 
   /**
@@ -3068,8 +3076,11 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
    * 某些文件可能不会 seek 成功
    * 
    * @param timestamp 毫秒
+   * @returns 成功时返回请求时间与底层跳转时间中的较大值（毫秒），
+   * 从播放结束状态重新播放时返回请求时间。跳转失败返回 null，
+   * 直播、无可跳转流或正在跳转时返回 undefined。
    */
-  public async seek(timestamp: int64) {
+  public async seek(timestamp: bigint): Promise<bigint | null | undefined> {
 
     logger.info(`call seek, timestamp: ${timestamp}, taskId: ${this.taskId}`)
 
@@ -3097,14 +3108,21 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       else if (this.selectedAudioStream) {
         streamIndex = this.selectedAudioStream.index
       }
-      if (this.lastStatus === AVPlayerStatus.ENDED) {
-        await this.replayTo(timestamp)
-        this.status = AVPlayerStatus.PLAYED
-        this.fire(eventType.SEEKED)
-        this.fire(eventType.PLAYED)
-      }
-      else {
-        await this.doSeek(timestamp, streamIndex)
+      try {
+        if (this.lastStatus === AVPlayerStatus.ENDED) {
+          if (!await this.replayTo(timestamp)) {
+            return null
+          }
+          this.status = AVPlayerStatus.PLAYED
+          this.fire(eventType.SEEKED)
+          this.fire(eventType.PLAYED)
+          return timestamp
+        }
+
+        const position = await this.doSeek(timestamp, streamIndex)
+        if (position === null) {
+          return null
+        }
         // the audio ended before the video and the seek went back before its end:
         // its render and AudioWorklet stopped pulling at the end, restart them as replayTo does
         if (this.audioEnded
@@ -3130,6 +3148,12 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         }
         this.status = this.lastStatus
         this.fire(eventType.SEEKED)
+        return position
+      }
+      finally {
+        if (this.status === AVPlayerStatus.SEEKING) {
+          this.status = this.lastStatus
+        }
       }
     }
     else {
