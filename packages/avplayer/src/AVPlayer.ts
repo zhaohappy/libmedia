@@ -1199,13 +1199,17 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       }
     }
 
-    this.fire(eventType.TIME, [timestamp])
+    if (seekedTimestamp < 0n) {
+      return seekedTimestamp
+    }
+
+    this.fire(eventType.TIME, [seekedTimestamp > timestamp ? seekedTimestamp : timestamp])
 
     if (defined(ENABLE_MSE) && this.useMSE) {
       if ((this.video || this.audio)?.src) {
         URL.revokeObjectURL((this.video || this.audio).src)
       }
-      await AVPlayer.MSEThread.restart(this.taskId)
+      await AVPlayer.MSEThread.restart(this.taskId, seekedTimestamp > timestamp ? seekedTimestamp : timestamp)
       const mediaSource = await AVPlayer.MSEThread.getMediaSource(this.taskId)
       if (mediaSource) {
         if (support.workerMSE && mediaSource instanceof MediaSourceHandle) {
@@ -1215,11 +1219,11 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
           (this.video || this.audio).src = URL.createObjectURL(mediaSource)
         }
         if (this.video) {
-          this.video.currentTime = static_cast<double>(timestamp) / 1000
+          this.video.currentTime = static_cast<double>(seekedTimestamp > timestamp ? seekedTimestamp : timestamp) / 1000
           this.video.playbackRate = this.playRate
         }
         else if (this.audio) {
-          this.audio.currentTime = static_cast<double>(timestamp) / 1000
+          this.audio.currentTime = static_cast<double>(seekedTimestamp > timestamp ? seekedTimestamp : timestamp) / 1000
           this.audio.playbackRate = this.playRate
         }
         await Promise.all([
@@ -1264,7 +1268,7 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         await this.VideoRenderThread.beforeSeek(this.taskId)
         await this.VideoRenderThread.syncSeekTime(
           this.taskId,
-          seekedTimestamp >= 0 ? (seekedTimestamp > timestamp ? seekedTimestamp : timestamp) : NOPTS_VALUE_BIGINT,
+          seekedTimestamp > timestamp ? seekedTimestamp : timestamp,
           maxQueueLength
         )
         this.videoEnded = await this.VideoRenderThread.isEnd(this.taskId)
@@ -1278,6 +1282,8 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       this.subtitleRender.reset()
       this.subtitleRender.start()
     }
+
+    return seekedTimestamp > timestamp ? seekedTimestamp : timestamp
   }
 
   private async handleEnded() {
@@ -2675,7 +2681,10 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         return
       }
       logger.info('replay to 0n because of player status is ended')
-      await this.replayTo(0n)
+      let ret = await this.replayTo(0n)
+      if (ret < 0) {
+        logger.fatal('Could not replay the source')
+      }
       this.status = AVPlayerStatus.PLAYED
       this.fire(eventType.PLAYED)
       return
@@ -3061,6 +3070,8 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       this.subtitleRender.reset()
       this.subtitleRender.start()
     }
+
+    return seekedTimestamp >= 0n ? (seekedTimestamp > timestamp ? seekedTimestamp : timestamp) : seekedTimestamp
   }
 
   /**
@@ -3068,19 +3079,30 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
    * 某些文件可能不会 seek 成功
    * 
    * @param timestamp 毫秒
+   * @returns
+   * 成功时返回 seek 之后的起播时间（毫秒）
+   * 失败返回错误码（负数）
    */
-  public async seek(timestamp: int64) {
+  public async seek(timestamp: int64): Promise<int64> {
+
+    if ((!is.number(timestamp) && !is.bigint(timestamp)) || timestamp < 0) {
+      logger.error('invalid timestamp')
+      return static_cast<int64>(errorType.INVALID_ARGUMENT)
+    }
+    if (is.number(timestamp)) {
+      timestamp = static_cast<int64>(timestamp as double)
+    }
 
     logger.info(`call seek, timestamp: ${timestamp}, taskId: ${this.taskId}`)
 
     if (!this.formatContext.streams.length) {
       logger.error(`cannot found any stream to seek, taskId: ${this.taskId}`)
-      return
+      return static_cast<int64>(errorType.FORMAT_NOT_SUPPORT)
     }
 
     if (this.status === AVPlayerStatus.SEEKING) {
       logger.warn(`player is seeking now, taskId: ${this.taskId}`)
-      return
+      return static_cast<int64>(errorType.INVALID_OPERATE)
     }
 
     if (!this.isLive_) {
@@ -3098,13 +3120,30 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         streamIndex = this.selectedAudioStream.index
       }
       if (this.lastStatus === AVPlayerStatus.ENDED) {
-        await this.replayTo(timestamp)
+        logger.debug(`replay to ${timestamp} because of player ended, taskId: ${this.taskId}`)
+        const ret = await this.replayTo(timestamp)
+        if (ret < 0) {
+          logger.error(`seek failed, error code ${ret}`)
+          if (this.status === AVPlayerStatus.SEEKING) {
+            this.status = this.lastStatus
+          }
+          return ret
+        }
         this.status = AVPlayerStatus.PLAYED
         this.fire(eventType.SEEKED)
         this.fire(eventType.PLAYED)
+        logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
+        return ret
       }
       else {
-        await this.doSeek(timestamp, streamIndex)
+        let ret = await this.doSeek(timestamp, streamIndex)
+        if (ret < 0) {
+          logger.error(`seek failed, error code ${ret}, taskId: ${this.taskId}`)
+          if (this.status === AVPlayerStatus.SEEKING) {
+            this.status = this.lastStatus
+          }
+          return ret
+        }
         // the audio ended before the video and the seek went back before its end:
         // its render and AudioWorklet stopped pulling at the end, restart them as replayTo does
         if (this.audioEnded
@@ -3130,10 +3169,13 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
         }
         this.status = this.lastStatus
         this.fire(eventType.SEEKED)
+        logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
+        return ret
       }
     }
     else {
       logger.warn(`seek can only used in vod, taskId: ${this.taskId}`)
+      return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
     }
   }
 
@@ -4481,6 +4523,9 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
    */
   public onMSESeek(time: number): void {
     const ele = this.audio || this.video
+    if (!ele) {
+      return
+    }
     if (ele.buffered.length) {
       ele.currentTime = time
     }
