@@ -139,6 +139,8 @@ export const AudioCodecString2CodecId = {
   'pcm_mulaw': AVCodecID.AV_CODEC_ID_PCM_MULAW,
   'wmav1': AVCodecID.AV_CODEC_ID_WMAV1,
   'wmav2': AVCodecID.AV_CODEC_ID_WMAV2,
+  'mlp': AVCodecID.AV_CODEC_ID_MLP,
+  'truehd': AVCodecID.AV_CODEC_ID_TRUEHD,
   'cook': AVCodecID.AV_CODEC_ID_COOK,
   'sipr': AVCodecID.AV_CODEC_ID_SIPR,
   'ralf': AVCodecID.AV_CODEC_ID_RALF,

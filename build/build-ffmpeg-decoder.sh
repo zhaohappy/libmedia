@@ -168,6 +168,10 @@ if [[ $decode == "wma" ]]; then
   EXTRACOMPONENTS="$EXTRACOMPONENTS --enable-decoder=wmav2 --enable-decoder=wmapro --enable-decoder=wmavoice --enable-decoder=wmalossless"
 fi
 
+if [[ $decode == "mlp" ]]; then
+  EXTRACOMPONENTS="$EXTRACOMPONENTS --enable-decoder=truehd"
+fi
+
 if [[ $decode == "pcm" ]]; then
   realDecoder="pcm_alaw"
   EXTRACOMPONENTS="

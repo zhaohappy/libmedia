@@ -67,6 +67,10 @@ export default function getWasmUrl(baseUrl: string, type: 'decoder' | 'encoder' 
         // vorbis
         case AVCodecID.AV_CODEC_ID_VORBIS:
           return `${baseUrl}/decode/vorbis${tag}.wasm`
+        // truehd
+        case AVCodecID.AV_CODEC_ID_TRUEHD:
+        case AVCodecID.AV_CODEC_ID_MLP:
+          return `${baseUrl}/decode/mlp${tag}.wasm`
         // vp8
         case AVCodecID.AV_CODEC_ID_VP8:
           return `${baseUrl}/decode/vp8${tag}.wasm`

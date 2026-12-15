@@ -150,6 +150,7 @@ The 64 version uses the 64-bit WebAssembly instruction set (wasm64) and includes
 | ac3         | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | eac3        | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | dts         | ✅         | ✅          | ✅          | ✅            | ❌                 |
+| TrueHD/MLP  | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | wma         | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | cook        | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | sipr        | ✅         | ✅          | ✅          | ✅            | ❌                 |

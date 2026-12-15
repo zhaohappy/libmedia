@@ -156,6 +156,7 @@ export const IsomAudioTags: Record<uint32, AVCodecID> = {
   [mktagle('SPXN')]: AVCodecID.AV_CODEC_ID_SPEEX,
   [mktagle('fLaC')]: AVCodecID.AV_CODEC_ID_FLAC,
   [mktagle('Opus')]: AVCodecID.AV_CODEC_ID_OPUS,
+  [mktagle('mlpa')]: AVCodecID.AV_CODEC_ID_TRUEHD,
 
   [mktagle('alaw')]: AVCodecID.AV_CODEC_ID_PCM_ALAW,
   [mktagle('ulaw')]: AVCodecID.AV_CODEC_ID_PCM_MULAW,

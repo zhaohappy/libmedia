@@ -143,6 +143,7 @@ libmedia 支持多线程，但需要页面可以使用 SharedArrayBuffer，你�
 | ac3         | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | eac3        | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | dts         | ✅         | ✅          | ✅          | ✅            | ❌                 |
+| TrueHD/MLP  | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | wma         | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | cook        | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | sipr        | ✅         | ✅          | ✅          | ✅            | ❌                 |
