@@ -3119,58 +3119,63 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
       else if (this.selectedAudioStream) {
         streamIndex = this.selectedAudioStream.index
       }
-      if (this.lastStatus === AVPlayerStatus.ENDED) {
-        logger.debug(`replay to ${timestamp} because of player ended, taskId: ${this.taskId}`)
-        const ret = await this.replayTo(timestamp)
-        if (ret < 0) {
-          logger.error(`seek failed, error code ${ret}`)
-          if (this.status === AVPlayerStatus.SEEKING) {
-            this.status = this.lastStatus
+      try {
+        if (this.lastStatus === AVPlayerStatus.ENDED) {
+          logger.debug(`replay to ${timestamp} because of player ended, taskId: ${this.taskId}`)
+          const ret = await this.replayTo(timestamp)
+          if (ret < 0) {
+            logger.error(`seek failed, error code ${ret}`)
+            return ret
           }
+          this.status = AVPlayerStatus.PLAYED
+          this.fire(eventType.SEEKED)
+          this.fire(eventType.PLAYED)
+          logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
           return ret
         }
-        this.status = AVPlayerStatus.PLAYED
-        this.fire(eventType.SEEKED)
-        this.fire(eventType.PLAYED)
-        logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
-        return ret
+        else {
+          let ret = await this.doSeek(timestamp, streamIndex)
+          if (ret < 0) {
+            logger.error(`seek failed, error code ${ret}, taskId: ${this.taskId}`)
+            return ret
+          }
+          // the audio ended before the video and the seek went back before its end:
+          // its render and AudioWorklet stopped pulling at the end, restart them as replayTo does
+          if (this.audioEnded
+            && this.audioDecoder2AudioRenderChannel
+            && !await AVPlayer.AudioRenderThread.isEnd(this.taskId)
+          ) {
+            await AVPlayer.AudioRenderThread.restart(this.taskId)
+            this.controller.setTimeUpdateListenType(AVMediaType.AVMEDIA_TYPE_AUDIO)
+            this.audioEnded = false
+            if (this.audioSourceNode) {
+              await this.audioSourceNode.request('restart')
+              if (this.lastStatus === AVPlayerStatus.PAUSED) {
+                await this.audioSourceNode.request('pause')
+                await AVPlayer.AudioRenderThread.pause(this.taskId)
+              }
+              else if (AVPlayer.audioContext.state === 'suspended'
+                // @ts-ignore
+                || AVPlayer.audioContext.state === 'interrupted'
+              ) {
+                await AVPlayer.AudioRenderThread.fakePlay(this.taskId)
+              }
+            }
+          }
+          this.status = this.lastStatus
+          this.fire(eventType.SEEKED)
+          logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
+          return ret
+        }
       }
-      else {
-        let ret = await this.doSeek(timestamp, streamIndex)
-        if (ret < 0) {
-          logger.error(`seek failed, error code ${ret}, taskId: ${this.taskId}`)
-          if (this.status === AVPlayerStatus.SEEKING) {
-            this.status = this.lastStatus
-          }
-          return ret
+      catch (error) {
+        logger.error(`seek failed, error code ${error}`)
+        return static_cast<int64>(errorType.UNKNOWN)
+      }
+      finally {
+        if (this.status === AVPlayerStatus.SEEKING) {
+          this.status = this.lastStatus
         }
-        // the audio ended before the video and the seek went back before its end:
-        // its render and AudioWorklet stopped pulling at the end, restart them as replayTo does
-        if (this.audioEnded
-          && this.audioDecoder2AudioRenderChannel
-          && !await AVPlayer.AudioRenderThread.isEnd(this.taskId)
-        ) {
-          await AVPlayer.AudioRenderThread.restart(this.taskId)
-          this.controller.setTimeUpdateListenType(AVMediaType.AVMEDIA_TYPE_AUDIO)
-          this.audioEnded = false
-          if (this.audioSourceNode) {
-            await this.audioSourceNode.request('restart')
-            if (this.lastStatus === AVPlayerStatus.PAUSED) {
-              await this.audioSourceNode.request('pause')
-              await AVPlayer.AudioRenderThread.pause(this.taskId)
-            }
-            else if (AVPlayer.audioContext.state === 'suspended'
-              // @ts-ignore
-              || AVPlayer.audioContext.state === 'interrupted'
-            ) {
-              await AVPlayer.AudioRenderThread.fakePlay(this.taskId)
-            }
-          }
-        }
-        this.status = this.lastStatus
-        this.fire(eventType.SEEKED)
-        logger.debug(`finally seek to time ${ret}, taskId: ${this.taskId}`)
-        return ret
       }
     }
     else {

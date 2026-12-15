@@ -43,3 +43,5 @@ export const CODEC_NOT_SUPPORT = -8
 export const OPERATE_NOT_SUPPORT = -9
 
 export const INVALID_PARAMETERS = -10
+
+export const UNKNOWN = -11
