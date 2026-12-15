@@ -26,11 +26,16 @@
 import mktagle from '../../function/mktagle'
 import { AVCodecID } from '@libmedia/avutil'
 
-export const codecIsobmffVideoTags: Record<uint32, AVCodecID> = {
+export const IsomVideoTags: Record<uint32, AVCodecID> = {
   [mktagle('mp4v')]: AVCodecID.AV_CODEC_ID_MPEG4,
   [mktagle('DIVX')]: AVCodecID.AV_CODEC_ID_MPEG4,
   [mktagle('XVID')]: AVCodecID.AV_CODEC_ID_MPEG4,
   [mktagle('3IV2')]: AVCodecID.AV_CODEC_ID_MPEG4,
+  [mktagle('jpeg')]: AVCodecID.AV_CODEC_ID_MJPEG,
+  [mktagle('mjpa')]: AVCodecID.AV_CODEC_ID_MJPEG,
+  [mktagle('AVDJ')]: AVCodecID.AV_CODEC_ID_MJPEG,
+  [mktagle('AVRn')]: AVCodecID.AV_CODEC_ID_MJPEG,
+  [mktagle('dmb1')]: AVCodecID.AV_CODEC_ID_MJPEG,
   [mktagle('vvc1')]: AVCodecID.AV_CODEC_ID_VVC,
   [mktagle('vvi1')]: AVCodecID.AV_CODEC_ID_VVC,
   [mktagle('hev1')]: AVCodecID.AV_CODEC_ID_HEVC,
@@ -62,12 +67,73 @@ export const codecIsobmffVideoTags: Record<uint32, AVCodecID> = {
   [mktagle('dva1')]: AVCodecID.AV_CODEC_ID_H264,
   [mktagle('dvav')]: AVCodecID.AV_CODEC_ID_H264,
 
+  [mktagle('H263')]: AVCodecID.AV_CODEC_ID_H263,
+  [mktagle('h263')]: AVCodecID.AV_CODEC_ID_H263,
+
+  [mktagle('m1v ')]: AVCodecID.AV_CODEC_ID_MPEG1VIDEO,
+  [mktagle('m1v1')]: AVCodecID.AV_CODEC_ID_MPEG1VIDEO,
+  [mktagle('mpeg')]: AVCodecID.AV_CODEC_ID_MPEG1VIDEO,
+  [mktagle('mp1v')]: AVCodecID.AV_CODEC_ID_MPEG1VIDEO,
+
+  [mktagle('m2v1')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv1')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv2')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv3')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv4')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv5')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv6')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv7')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv8')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdv9')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('hdva')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx5n')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx5p')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx4n')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx4p')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx3n')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mx3p')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd51')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd54')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd55')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd59')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5a')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5b')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5c')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5d')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5e')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xd5f')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv1')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv2')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv3')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv4')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv5')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv6')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv7')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv8')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdv9')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdva')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdvb')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdvc')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdvd')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdve')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdvf')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdhd')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('xdh2')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('AVmp')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('mp2v')]: AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
+  [mktagle('3IVD')]: AVCodecID.AV_CODEC_ID_MSMPEG4V3,
+
   [mktagle('vp08')]: AVCodecID.AV_CODEC_ID_VP8,
   [mktagle('vp09')]: AVCodecID.AV_CODEC_ID_VP9,
-  [mktagle('av01')]: AVCodecID.AV_CODEC_ID_AV1
+  [mktagle('av01')]: AVCodecID.AV_CODEC_ID_AV1,
+
+  [mktagle('png ')]: AVCodecID.AV_CODEC_ID_PNG,
+  [mktagle('MNG ')]: AVCodecID.AV_CODEC_ID_PNG,
+  [mktagle('gif ')]: AVCodecID.AV_CODEC_ID_GIF,
+  [mktagle('tiff')]: AVCodecID.AV_CODEC_ID_TIFF
 }
 
-export const codecIsobmffAudioTags: Record<uint32, AVCodecID> = {
+export const IsomAudioTags: Record<uint32, AVCodecID> = {
   [mktagle('mp4a')]: AVCodecID.AV_CODEC_ID_AAC,
   [mktagle('ac-3')]: AVCodecID.AV_CODEC_ID_AC3,
   [mktagle('sac3')]: AVCodecID.AV_CODEC_ID_AC3,
@@ -82,7 +148,7 @@ export const codecIsobmffAudioTags: Record<uint32, AVCodecID> = {
 
   [mktagle('.mp3')]: AVCodecID.AV_CODEC_ID_MP3,
   [mktagle('mp3 ')]: AVCodecID.AV_CODEC_ID_MP3,
-  [0x6D730055 as int32]: AVCodecID.AV_CODEC_ID_MP3,
+  [0x6D730055 as uint32]: AVCodecID.AV_CODEC_ID_MP3,
 
   [mktagle('spex')]: AVCodecID.AV_CODEC_ID_SPEEX,
   [mktagle('SPXN')]: AVCodecID.AV_CODEC_ID_SPEEX,
@@ -103,7 +169,7 @@ export const codecIsobmffAudioTags: Record<uint32, AVCodecID> = {
   [mktagle('NONE')]: AVCodecID.AV_CODEC_ID_PCM_U8
 }
 
-export const codecIsobmffSubtiteTags: Record<uint32, AVCodecID> = {
+export const IsomSubtitleTags: Record<uint32, AVCodecID> = {
   [mktagle('text')]: AVCodecID.AV_CODEC_ID_MOV_TEXT,
   [mktagle('tx3g')]: AVCodecID.AV_CODEC_ID_MOV_TEXT,
   [mktagle('c608')]: AVCodecID.AV_CODEC_ID_EIA_608

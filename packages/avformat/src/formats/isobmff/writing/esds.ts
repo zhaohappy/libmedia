@@ -25,7 +25,7 @@
 
 import type { IsobmffContext, IsobmffStreamContext } from '../type'
 import { BoxType, MP4Tag } from '../boxType'
-import { AVCodecID2Mp4a } from '../isobmff'
+import { AVCodecID2Mp4Object } from '../isobmff'
 import { type IOWriterSync } from '@libmedia/common/io'
 import { mapUint8Array } from '@libmedia/cheap'
 import { AVCodecID, AVMediaType, type AVStream } from '@libmedia/avutil'
@@ -70,7 +70,7 @@ export default function write(ioWriter: IOWriterSync, stream: AVStream, isobmffC
     ioWriter.writeUint8(0x6B)
   }
   else {
-    ioWriter.writeUint8(AVCodecID2Mp4a[stream.codecpar.codecId])
+    ioWriter.writeUint8(AVCodecID2Mp4Object[stream.codecpar.codecId])
   }
 
   if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DVD_SUBTITLE) {

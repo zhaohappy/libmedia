@@ -23,11 +23,9 @@
  *
  */
 
-import mktag from '../../function/mktag'
 import { AVCodecID, AVMediaType } from '@libmedia/avutil'
-import { BoxType } from './boxType'
 
-export const AVCodecID2Mp4a = {
+export const AVCodecID2Mp4Object = {
   [AVCodecID.AV_CODEC_ID_AAC]: 0x40,
   [AVCodecID.AV_CODEC_ID_MP3]: 0x69,
   [AVCodecID.AV_CODEC_ID_OPUS]: 0xAD,
@@ -42,25 +40,6 @@ export const AVCodecID2Mp4a = {
   [AVCodecID.AV_CODEC_ID_NONE]: 0
 }
 
-export const Mp4aObj2AVCodecID = {
-  0x20: AVCodecID.AV_CODEC_ID_MPEG4,
-  0x21: AVCodecID.AV_CODEC_ID_H264,
-  0x23: AVCodecID.AV_CODEC_ID_HEVC,
-  0x33: AVCodecID.AV_CODEC_ID_VVC,
-  0xB1: AVCodecID.AV_CODEC_ID_VP9,
-
-  0x40: AVCodecID.AV_CODEC_ID_AAC,
-  0x66: AVCodecID.AV_CODEC_ID_AAC,
-  0x67: AVCodecID.AV_CODEC_ID_AAC,
-  0x68: AVCodecID.AV_CODEC_ID_AAC,
-  0x69: AVCodecID.AV_CODEC_ID_MP3,
-  0x6B: AVCodecID.AV_CODEC_ID_MP3,
-  0xAD: AVCodecID.AV_CODEC_ID_OPUS,
-  0xC1: AVCodecID.AV_CODEC_ID_FLAC,
-  0xDD: AVCodecID.AV_CODEC_ID_VORBIS,
-  0: AVCodecID.AV_CODEC_ID_NONE
-}
-
 export const HandlerType2MediaType = {
   vide: AVMediaType.AVMEDIA_TYPE_VIDEO,
   pict: AVMediaType.AVMEDIA_TYPE_VIDEO,
@@ -70,38 +49,6 @@ export const HandlerType2MediaType = {
   subt: AVMediaType.AVMEDIA_TYPE_SUBTITLE,
   subp: AVMediaType.AVMEDIA_TYPE_SUBTITLE,
   text: AVMediaType.AVMEDIA_TYPE_SUBTITLE
-}
-
-export const tag2CodecId = {
-  [mktag(BoxType.MP4A)]: AVCodecID.AV_CODEC_ID_AAC,
-  [0x6D730055]: AVCodecID.AV_CODEC_ID_MP3,
-  [mktag('Opus')]: AVCodecID.AV_CODEC_ID_OPUS,
-  [mktag('fLaC')]: AVCodecID.AV_CODEC_ID_FLAC,
-  [mktag('spex')]: AVCodecID.AV_CODEC_ID_SPEEX,
-  [mktag('SPXN')]: AVCodecID.AV_CODEC_ID_SPEEX,
-  [mktag('ac-3')]: AVCodecID.AV_CODEC_ID_AC3,
-  [mktag('sac3')]: AVCodecID.AV_CODEC_ID_AC3,
-
-  [mktag[BoxType.MP4V]]: AVCodecID.AV_CODEC_ID_MPEG4,
-  [mktag('av01')]: AVCodecID.AV_CODEC_ID_AV1,
-  [mktag('vp08')]: AVCodecID.AV_CODEC_ID_VP8,
-  [mktag('vp09')]: AVCodecID.AV_CODEC_ID_VP9,
-  [mktag('avc1')]: AVCodecID.AV_CODEC_ID_H264,
-  [mktag('avc3')]: AVCodecID.AV_CODEC_ID_H264,
-  [mktag('hev1')]: AVCodecID.AV_CODEC_ID_HEVC,
-  [mktag('hvc1')]: AVCodecID.AV_CODEC_ID_HEVC,
-  [mktag('vvc1')]: AVCodecID.AV_CODEC_ID_VVC,
-  [mktag('vvi1')]: AVCodecID.AV_CODEC_ID_VVC,
-
-  [mktag('text')]: AVCodecID.AV_CODEC_ID_MOV_TEXT,
-  [mktag('tx3g')]: AVCodecID.AV_CODEC_ID_MOV_TEXT,
-
-  [mktag('png ')]: AVCodecID.AV_CODEC_ID_PNG,
-  [mktag('MNG ')]: AVCodecID.AV_CODEC_ID_PNG,
-  [mktag('gif ')]: AVCodecID.AV_CODEC_ID_GIF,
-  [mktag('tiff')]: AVCodecID.AV_CODEC_ID_TIFF,
-  [mktag('H263')]: AVCodecID.AV_CODEC_ID_H263,
-  [mktag('3IVD')]: AVCodecID.AV_CODEC_ID_MSMPEG4V3
 }
 
 export const enum Mp4FragmentMode {

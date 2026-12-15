@@ -38,18 +38,18 @@ export default async function read(ioReader: IOReader, stream: AVStream, atom: A
   const format = await ioReader.readUint32()
   ioReader.setEndian(true)
 
-  let codecId = tags.codecIsobmffAudioTags[format]
+  let codecId = tags.IsomAudioTags[format]
 
   if (codecId > 0 && stream.codecpar.codecType !== AVMediaType.AVMEDIA_TYPE_VIDEO) {
     stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_AUDIO
   }
   else if (stream.codecpar.codecType !== AVMediaType.AVMEDIA_TYPE_AUDIO) {
-    codecId = tags.codecIsobmffVideoTags[format]
+    codecId = tags.IsomVideoTags[format]
     if (codecId > 0) {
       stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_VIDEO
     }
     else {
-      codecId = tags.codecIsobmffSubtiteTags[format]
+      codecId = tags.IsomSubtitleTags[format]
       stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_SUBTITLE
     }
   }

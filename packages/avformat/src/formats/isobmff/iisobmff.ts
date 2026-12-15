@@ -35,7 +35,8 @@ import createIsobmffStreamContext from './function/createIsobmffStreamContext'
 import digital2Tag from '../../function/digital2Tag'
 import { iTunesKeyMap } from './iTunes'
 import { readITunesTagValue } from './parsing/meta'
-import { tag2CodecId } from './isobmff'
+import { IsomVideoTags } from '../isom/tags'
+import mktagle from '../../function/mktagle'
 
 import { logger, object } from '@libmedia/common'
 import { IOReader } from '@libmedia/common/io'
@@ -56,7 +57,8 @@ import {
   AVStreamGroupParamsType,
   AVStreamGroupTileGrid,
   avFree,
-  avMalloc
+  avMalloc,
+  AVCodecID
 } from '@libmedia/avutil'
 
 
@@ -790,9 +792,7 @@ export async function readHEIF(
       stream.privData = streamContext
       streamContext.trackId = item.id
       stream.codecpar.codecType = AVMediaType.AVMEDIA_TYPE_VIDEO
-      if (tag2CodecId[mktag(item.type)]) {
-        stream.codecpar.codecId = tag2CodecId[mktag(item.type)]
-      }
+      stream.codecpar.codecId = IsomVideoTags[mktagle(item.type)] || AVCodecID.AV_CODEC_ID_NONE
       stream.nbFrames = 1n
       stream.codecpar.framerate.den = 1
       stream.codecpar.framerate.num = 1

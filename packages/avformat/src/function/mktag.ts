@@ -26,6 +26,12 @@
 import { logger } from '@libmedia/common'
 
 
+/**
+ * 将 FourCC 转成大端 uin32
+ * 
+ * @param tag 
+ * @returns 
+ */
 export default function mktag(tag: string): number {
   if (tag.length !== 4) {
     logger.warn(`tag length is not 4, tag: ${tag}`)

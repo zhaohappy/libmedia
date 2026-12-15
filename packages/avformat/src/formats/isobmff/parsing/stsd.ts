@@ -25,8 +25,9 @@
 
 import type { Atom, IsobmffContext, IsobmffStreamContext } from '../type'
 import mktag from '../../../function/mktag'
+import mktagle from '../../../function/mktagle'
 import { BoxType, ContainerBoxs } from '../boxType'
-import { tag2CodecId } from '../isobmff'
+import { IsomVideoTags, IsomAudioTags, IsomSubtitleTags } from '../../isom/tags'
 
 import { logger } from '@libmedia/common'
 import { type IOReader } from '@libmedia/common/io'
@@ -61,12 +62,14 @@ export default async function read(ioReader: IOReader, stream: AVStream, atom: A
 
   for (let i = 0; i < entryCount; i++) {
     const size = await ioReader.readUint32()
+    const fourCC = await ioReader.peekString(4)
     const type = await ioReader.readUint32()
     const endPos = ioReader.getPos() + static_cast<int64>(size - 8)
 
-    if (tag2CodecId[type]) {
-      stream.codecpar.codecId = tag2CodecId[type]
-    }
+    stream.codecpar.codecId = IsomVideoTags[mktagle(fourCC)]
+      || IsomAudioTags[mktagle(fourCC)]
+      || IsomSubtitleTags[mktagle(fourCC)]
+      || AVCodecID.AV_CODEC_ID_NONE
 
     streamContext.format = type
 

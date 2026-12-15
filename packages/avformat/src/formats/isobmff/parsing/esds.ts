@@ -25,7 +25,7 @@
 
 import type { Atom, IsobmffContext } from '../type'
 import { MP4Tag } from '../boxType'
-import { Mp4aObj2AVCodecID } from '../isobmff'
+import { Mp4Object2AVCodecID } from '../../isom/isom'
 import { logger } from '@libmedia/common'
 import { type IOReader } from '@libmedia/common/io'
 import { mapSafeUint8Array } from '@libmedia/cheap'
@@ -82,7 +82,7 @@ export default async function read(ioReader: IOReader, stream: AVStream, atom: A
 
       // DecoderConfig descriptor
       if (tag === MP4Tag.MP4_DEC_CONFIG_DESCR_TAG) {
-        stream.codecpar.codecId = Mp4aObj2AVCodecID[await ioReader.readUint8()]
+        stream.codecpar.codecId = Mp4Object2AVCodecID[await ioReader.readUint8()]
 
         /*
          * the following fields is made of 6 bits to identify the streamtype (4 for video, 5 for audio)
