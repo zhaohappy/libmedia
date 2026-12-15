@@ -127,6 +127,8 @@ export const IsomVideoTags: Record<uint32, AVCodecID> = {
   [mktagle('vp09')]: AVCodecID.AV_CODEC_ID_VP9,
   [mktagle('av01')]: AVCodecID.AV_CODEC_ID_AV1,
 
+  [mktagle('vc-1')]: AVCodecID.AV_CODEC_ID_VC1,
+
   [mktagle('png ')]: AVCodecID.AV_CODEC_ID_PNG,
   [mktagle('MNG ')]: AVCodecID.AV_CODEC_ID_PNG,
   [mktagle('gif ')]: AVCodecID.AV_CODEC_ID_GIF,

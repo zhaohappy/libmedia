@@ -101,6 +101,7 @@ export const VideoCodecString2CodecId = {
   'wmv1': AVCodecID.AV_CODEC_ID_WMV1,
   'wmv2': AVCodecID.AV_CODEC_ID_WMV2,
   'wmv3': AVCodecID.AV_CODEC_ID_WMV3,
+  'vc1': AVCodecID.AV_CODEC_ID_VC1,
   'avc': AVCodecID.AV_CODEC_ID_H264,
   'hevc': AVCodecID.AV_CODEC_ID_HEVC,
   'h265': AVCodecID.AV_CODEC_ID_HEVC,

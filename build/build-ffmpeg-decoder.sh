@@ -160,7 +160,7 @@ fi
 
 if [[ $decode == "wmv" ]]; then
   realDecoder="wmv1"
-  EXTRACOMPONENTS="$EXTRACOMPONENTS --enable-decoder=wmv2 --enable-decoder=wmv3"
+  EXTRACOMPONENTS="$EXTRACOMPONENTS --enable-decoder=wmv2 --enable-decoder=wmv3 --enable-decoder=vc1"
 fi
 
 if [[ $decode == "wma" ]]; then

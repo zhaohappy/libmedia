@@ -54,5 +54,8 @@ export const Mp4Object2AVCodecID = {
   0xA5: AVCodecID.AV_CODEC_ID_AC3,
   0xA6: AVCodecID.AV_CODEC_ID_EAC3,
   0xA9: AVCodecID.AV_CODEC_ID_DTS,
+
+  0xA3: AVCodecID.AV_CODEC_ID_VC1,
+
   0: AVCodecID.AV_CODEC_ID_NONE
 }

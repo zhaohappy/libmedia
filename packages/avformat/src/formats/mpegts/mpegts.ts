@@ -386,7 +386,8 @@ export const StreamType2AVCodecId: Partial<Record<TSStreamType, [AVMediaType, AV
   [TSStreamType.VIDEO_VVC]: [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_VVC],
   [TSStreamType.AUDIO_AC3]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_AC3],
   [TSStreamType.AUDIO_EAC3]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_EAC3],
-  [TSStreamType.AUDIO_DTS]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_DTS]
+  [TSStreamType.AUDIO_DTS]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_DTS],
+  [TSStreamType.VIDEO_VC1]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_VC1]
 }
 
 export const REGDType2AVCodecId: Record<string, [AVMediaType, AVCodecID]> = {
@@ -398,7 +399,8 @@ export const REGDType2AVCodecId: Record<string, [AVMediaType, AVCodecID]> = {
   'Opus': [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_OPUS],
   'HEVC': [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_HEVC],
   'VVC ': [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_VVC],
-  'AV01': [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_AV1]
+  'AV01': [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_AV1],
+  'VC-1': [AVMediaType.AVMEDIA_TYPE_VIDEO, AVCodecID.AV_CODEC_ID_VC1]
 }
 
 export const HDMVType2AVCodecId: Record<number, [AVMediaType, AVCodecID]> = {
