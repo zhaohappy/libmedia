@@ -260,7 +260,7 @@ export function parseHeader(buf: Uint8ArrayInterface) {
   info.numSubStreams = bitReader.readU(4)
 
   bitReader.skip(2)
-  info.extendedSubstreamInfo = bitReader.readU( 2)
+  info.extendedSubstreamInfo = bitReader.readU(2)
   info.substreamInfo = bitReader.readU(8)
 
   return info
