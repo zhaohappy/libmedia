@@ -39,6 +39,7 @@ export * as vp8 from './codecs/vp8'
 export * as vvc from './codecs/vvc'
 export * as ttml from './codecs/ttml'
 export * as mpegvideo from './codecs/mpegvideo'
+export * as mlp from './codecs/mlp'
 
 export * as ntp from './util/ntp'
 export * as common from './util/common'

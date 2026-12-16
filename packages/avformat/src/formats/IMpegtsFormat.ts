@@ -73,7 +73,8 @@ import {
   vvc,
   opus,
   ac3,
-  dts
+  dts,
+  mlp
 } from '@libmedia/avutil/internal'
 
 import {
@@ -378,6 +379,17 @@ export default class IMpegtsFormat extends IFormat {
       else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS) {
         if (stream.codecpar.sampleRate === NOPTS_VALUE) {
           const info = dts.parseHeader(getAVPacketData(avpacket))
+          if (!is.number(info)) {
+            stream.codecpar.sampleRate = reinterpret_cast<int32>(info.sampleRate)
+            stream.codecpar.chLayout.nbChannels = reinterpret_cast<int32>(info.channels)
+          }
+        }
+      }
+      else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MLP
+        || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_TRUEHD
+      ) {
+        if (stream.codecpar.sampleRate === NOPTS_VALUE) {
+          const info = mlp.parseHeader(getAVPacketData(avpacket))
           if (!is.number(info)) {
             stream.codecpar.sampleRate = reinterpret_cast<int32>(info.sampleRate)
             stream.codecpar.chLayout.nbChannels = reinterpret_cast<int32>(info.channels)
