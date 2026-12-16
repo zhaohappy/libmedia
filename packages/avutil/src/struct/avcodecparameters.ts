@@ -197,7 +197,7 @@ export default class AVCodecParameters {
   /**
    * Audio only. The number of audio samples per second.
    */
-  sampleRate: int32 = NOPTS_VALUE
+  sampleRate: int32 = 0
   /**
    * Audio only. The number of bytes per coded audio frame, required by some
    * formats.

@@ -43,7 +43,7 @@ export class AVChannelLayout {
   /**
    * Number of channels in this layout. Mandatory field.
    */
-  nbChannels: int32
+  nbChannels: int32 = 0
 
   /**
    * Details about which channels are present in this layout.
