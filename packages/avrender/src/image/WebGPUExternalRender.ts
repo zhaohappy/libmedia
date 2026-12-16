@@ -43,7 +43,7 @@ import {
   type AVFrame
 } from '@libmedia/avutil'
 import transferFn from './colorTransform/transferFn/transferFn'
-import { browser, os } from '@libmedia/common'
+import { browser, logger, os } from '@libmedia/common'
 import colorTransformMatrix from './colorTransform/colorTransformMatrix'
 
 export default class WebGPUExternalRender extends WebGPURender {
@@ -324,12 +324,27 @@ export default class WebGPUExternalRender extends WebGPURender {
 
   public render(frame: VideoFrame, alpha?: VideoFrame): void {
 
-    if (this.lost) {
+    if (this.lost || this.destroyed) {
       return
     }
 
     this.checkFrame(frame, alpha)
 
+    // Only the renderer's references may expire after submit. The pipeline can
+    // still need the original frames for a paused redraw or a canvas change.
+    const source = frame.clone()
+    let alphaSource: VideoFrame
+    try {
+      alphaSource = alpha?.clone()
+      this.draw(source, alphaSource)
+    }
+    finally {
+      source.close()
+      alphaSource?.close()
+    }
+  }
+
+  private draw(frame: VideoFrame, alpha?: VideoFrame): void {
     const descriptor: GPUBindGroupDescriptor = {
       layout: this.renderPipeline.getBindGroupLayout(0),
       entries: [
@@ -398,7 +413,11 @@ export default class WebGPUExternalRender extends WebGPURender {
     this.device.queue.submit([commandEncoder.finish()])
   }
 
-  public destroy(): void {
+  public async destroy(): Promise<void> {
+    if (this.destroyed) {
+      return
+    }
+    this.destroyed = true
     if (this.hdrMetadata) {
       unmake(this.hdrMetadata)
       this.hdrMetadata = null
@@ -407,7 +426,18 @@ export default class WebGPUExternalRender extends WebGPURender {
       this.hdrMetadataBuffer.destroy()
       this.hdrMetadataBuffer = null
     }
-    super.destroy()
+    // Chromium can keep zero-copy video textures alive until submitted work
+    // completes. Release the canvas and let that work finish before device.destroy().
+    try {
+      this.context?.unconfigure()
+      await this.device?.queue.onSubmittedWorkDone()
+    }
+    catch (error) {
+      logger.warn(`WebGPU shutdown after queue failure: ${error}`)
+    }
+    finally {
+      super.destroy()
+    }
   }
 
   static isSupport(frame: pointer<AVFrame> | VideoFrame | ImageBitmap): boolean {

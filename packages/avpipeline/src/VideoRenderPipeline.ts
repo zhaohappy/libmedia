@@ -157,6 +157,7 @@ type SelfTask = VideoRenderTaskOptions & {
 
   loop: LoopTask
   render: ImageRender
+  renderReleases?: Set<Promise<void>>
   renderRedyed: boolean
   renderRecreateCount: number
 
@@ -356,18 +357,30 @@ export default class VideoRenderPipeline extends Pipeline {
     }
   }
 
+  private destroyRender(task: SelfTask) {
+    const render = task.render
+    task.render = null
+    task.renderRedyed = false
+    const release = render?.destroy()
+    if (release) {
+      // Canvas replacement can overlap teardown. Keep the worker alive for
+      // every retiring device without blocking presentation on the new canvas.
+      const pending = task.renderReleases ??= new Set<Promise<void>>()
+      pending.add(release)
+      release.then(() => pending.delete(release), (error) => {
+        pending.delete(release)
+        logger.warn(`video renderer shutdown failed: ${error}`)
+      })
+    }
+  }
+
   private async createRender(task: SelfTask, frame: pointer<AVFrameRef> | VideoFrame | AlphaVideoFrame, fallback: boolean = false) {
     if (task.renderCreating) {
       return
     }
 
     task.renderCreating = true
-    task.renderRedyed = false
-
-    if (task.render) {
-      task.render.destroy()
-      task.render = null
-    }
+    this.destroyRender(task)
 
     if (typeof WritableStream === 'function' && task.canvas instanceof WritableStream) {
       task.render = new WritableStreamRender(task.canvas)
@@ -822,14 +835,10 @@ export default class VideoRenderPipeline extends Pipeline {
     const task = this.tasks.get(taskId)
     if (task) {
       task.canvas = canvas
-      if (task.render) {
-        task.render.destroy()
-        task.render = null
-      }
+      this.destroyRender(task)
       task.isSupport = () => false
       task.canvasUpdated = true
       task.firstRendered = false
-      task.renderRedyed = false
     }
     else {
       logger.fatal('task not found')
@@ -1214,13 +1223,10 @@ export default class VideoRenderPipeline extends Pipeline {
           task.afterPullResolver = resolve
         })
       }
-      if (task.render) {
-        if (task.renderRedyed) {
-          task.render.clear()
-        }
-        task.render.destroy()
-        task.render = null
+      if (task.renderRedyed && task.render) {
+        task.render.clear()
       }
+      this.destroyRender(task)
       if (task.backFrame) {
         if (isPointer(task.backFrame)) {
           if (task.backFrame > 0) {
@@ -1252,6 +1258,9 @@ export default class VideoRenderPipeline extends Pipeline {
       task.leftIPCPort.destroy()
       task.controlIPCPort.destroy()
       this.tasks.delete(id)
+      if (task.renderReleases?.size) {
+        await Promise.allSettled(task.renderReleases)
+      }
       logger.debug(`unregisterTask task, taskId: ${id}`)
     }
   }
