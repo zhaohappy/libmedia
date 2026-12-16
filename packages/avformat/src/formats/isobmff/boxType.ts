@@ -96,6 +96,7 @@ export const enum BoxType {
   VPCC = 'vpcC',
   AV01 = 'av01',
   AV1C = 'av1C',
+  DVC1 = 'dvc1',
   OPUS = 'Opus',
   FLAC = 'fLaC',
   ESDS = 'esds',
