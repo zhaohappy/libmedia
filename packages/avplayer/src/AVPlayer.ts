@@ -3442,14 +3442,15 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
     logger.info(`avplayer stopped, task: ${this.taskId}`)
   }
 
-  /*
-  * 设置播放速率（只支持点播）
-  * 
-  * @param rate 
+  /**
+   * 设置播放速率（只支持点播）
+   * [0.5, 2]
+   * 
+   * @param rate 
   */
   public setPlaybackRate(rate: number) {
     if (!this.isLive_) {
-      this.playRate = restrain(rate, 0.5, 2)
+      this.playRate = restrain(rate, 0.3, 15)
       if (defined(ENABLE_MSE) && this.useMSE) {
         AVPlayer.MSEThread?.setPlayRate(this.taskId, this.playRate)
         if (this.video) {

@@ -871,6 +871,9 @@ export default class VideoRenderPipeline extends Pipeline {
       }
       task.masterTimer.setRate(rate)
       task.playRate = static_cast<int64>(Math.floor(rate * 100))
+      if (task.playRate > 200n) {
+        task.loop?.resetInterval()
+      }
     }
   }
 
