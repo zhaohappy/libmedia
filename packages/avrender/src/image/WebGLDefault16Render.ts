@@ -86,52 +86,30 @@ export default class WebGLDefault16Render extends WebGLDefaultRender {
     `
   }
 
-  private generateFragmentSource(descriptor: AVPixelFormatDescriptor, colorTransformOptions: ColorTransformOptions) {
+  private generateFragmentSource(
+    descriptor: AVPixelFormatDescriptor,
+    colorTransformOptions: ColorTransformOptions,
+    width: number
+  ) {
 
     const steps = generateSteps(this.srcColorSpace, this.dstColorSpace, colorTransformOptions)
 
     const textureMap = ['y', 'u', 'v', 'a']
-    const channelMap = ['r', 'g', 'b', 'a']
-    const bytes: number[] = []
-    const shifts: number[] = []
-    const maxes: number[] = []
+    const hasAlpha = !!(descriptor.flags & AVPixelFormatFlags.ALPHA)
+    const neutral = (descriptor.flags & AVPixelFormatFlags.RGB) ? '0.0' : '0.5'
 
-    descriptor.comp.forEach((com, i) => {
-      bytes[i] = (com.depth + 7) >>> 3
-      shifts[i] = com.shift
-      maxes[i] = (1 << com.depth) - 1
-    })
-    let y = `texture(${textureMap[descriptor.comp[0].plane]}_Sampler, v_color.xy).${channelMap[descriptor.comp[0].offset / bytes[0]]}`
-    let u = descriptor.comp[1]
-      ? `texture(${textureMap[descriptor.comp[1].plane]}_Sampler, v_color.xy).${channelMap[descriptor.comp[1].offset / bytes[1]]}`
-      : ((descriptor.flags & AVPixelFormatFlags.RGB)
-        ? '0.0'
-        : '0.5'
-      )
-    let v = descriptor.comp[2]
-      ? `texture(${textureMap[descriptor.comp[2].plane]}_Sampler, v_color.xy).${channelMap[descriptor.comp[2].offset / bytes[2]]}`
-      : ((descriptor.flags & AVPixelFormatFlags.RGB)
-        ? '0.0'
-        : '0.5'
-      )
-
-    let a = '1.0'
-    if (descriptor.flags & AVPixelFormatFlags.ALPHA) {
-      a = `texture(${textureMap[descriptor.comp[descriptor.comp.length - 1].plane]}_Sampler, v_color.xy).${channelMap[descriptor.comp[descriptor.comp.length - 1].offset / bytes[descriptor.comp.length - 1]]}`
-      if (descriptor.comp.length === 2) {
-        u = ((descriptor.flags & AVPixelFormatFlags.RGB)
-          ? '0.0'
-          : '0.5'
-        )
-      }
-    }
-
-    function isTexture(s: string) {
-      return /^texture/.test(s)
+    function sample(index: number) {
+      const { plane, offset, depth, shift } = descriptor.comp[index]
+      const channel = offset / ((depth + 7) >>> 3)
+      const sampler = `${textureMap[plane]}_Sampler`
+      const chroma = (index === 1 || index === 2) && descriptor.comp.length >= 3
+      const planeWidth = chroma ? Math.ceil(width / (1 << descriptor.log2ChromaW)) : width
+      return `sampleLinear(${sampler}, ${channel}, ${shift}u, ${planeWidth}) / float(${(1 << depth) - 1})`
     }
 
     this.fragmentSource = `#version 300 es
       precision highp float;
+      precision highp int;
       precision highp usampler2D;
       in vec4 v_color;
       out vec4 outColor;
@@ -153,11 +131,33 @@ export default class WebGLDefault16Render extends WebGLDefaultRender {
           return (l << 8u) | h;
         }
       ` : ''}
+      float readComponent(usampler2D tex, ivec2 pos, int channel, uint shift) {
+        uint value = texelFetch(tex, pos, 0)[channel];
+        ${(descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN) ? 'value = swap(value);' : ''}
+        return float(value >> shift);
+      }
+
+      // Integer textures cannot use LINEAR. Exclude row padding from the filter footprint.
+      float sampleLinear(usampler2D tex, int channel, uint shift, int width) {
+        ivec2 size = ivec2(width, textureSize(tex, 0).y);
+        vec2 uv = v_color.xy;
+        uv.x *= float(textureSize(y_Sampler, 0).x) / float(${width});
+        vec2 coord = clamp(uv * vec2(size) - 0.5, vec2(0.0), vec2(size - 1));
+        ivec2 lo = ivec2(floor(coord));
+        ivec2 hi = min(lo + 1, size - 1);
+        vec2 f = fract(coord);
+        float p00 = readComponent(tex, lo, channel, shift);
+        float p10 = readComponent(tex, ivec2(hi.x, lo.y), channel, shift);
+        float p01 = readComponent(tex, ivec2(lo.x, hi.y), channel, shift);
+        float p11 = readComponent(tex, hi, channel, shift);
+        return mix(mix(p00, p10, f.x), mix(p01, p11, f.x), f.y);
+      }
+
       void main () {
-        float y = ${isTexture(y) ? `float(${(descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN) ? `swap(${y})` : y} >> ${shifts[0]}) / float(${maxes[0]})` : y};
-        float u = ${isTexture(u) ? `float(${(descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN) ? `swap(${u})` : u} >> ${shifts[1]}) / float(${maxes[1]})` : u};
-        float v = ${isTexture(v) ? `float(${(descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN) ? `swap(${v})` : v} >> ${shifts[2]}) / float(${maxes[2]})` : v};
-        float a = ${isTexture(a) ? `float(${(descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN) ? `swap(${a})` : a} >> ${shifts[descriptor.comp.length - 1]}) / float(${maxes[descriptor.comp.length - 1]})` : a};
+        float y = ${sample(0)};
+        float u = ${descriptor.comp.length >= 3 ? sample(1) : neutral};
+        float v = ${descriptor.comp.length >= 3 ? sample(2) : neutral};
+        float a = ${hasAlpha ? sample(descriptor.comp.length - 1) : '1.0'};
         vec4 color = vec4(y, u, v, a);
         if (color.a > 0.0) {
           color.r /= color.a;
@@ -212,7 +212,7 @@ export default class WebGLDefault16Render extends WebGLDefaultRender {
         }
       }
 
-      this.generateFragmentSource(descriptor, colorTransformOptions)
+      this.generateFragmentSource(descriptor, colorTransformOptions, frame.width)
       this.program = new VideoProgram16(this.fragmentSource, this.generateVertexSource())
       this.useProgram(true)
       this.program.setMetaData(this.hdrMetadata)
