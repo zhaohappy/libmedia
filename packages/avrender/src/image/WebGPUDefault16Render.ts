@@ -71,9 +71,13 @@ export default class WebGPUDefault16Render extends WebGPUDefaultRender {
     this.hdrMetadata.multiplier = 1.0
   }
 
-  private generateFragmentSource(descriptor: AVPixelFormatDescriptor, colorTransformOptions: ColorTransformOptions) {
+  private generateFragmentSource(
+    descriptor: AVPixelFormatDescriptor,
+    colorTransformOptions: ColorTransformOptions,
+    width: number
+  ) {
 
-    function generateSampleFnCode(name: string, channel: string, shift: number, max: number) {
+    function generateSampleFnCode(name: string, planeWidth: number, channel: string, shift: number, max: number) {
       let p00 = `textureLoad(tex, clamp(base, vec2<i32>(0), maxCoord), 0).${channel}`
       let p10 = `textureLoad(tex, clamp(base + vec2<i32>(1, 0), vec2<i32>(0), maxCoord), 0).${channel}`
       let p01 = `textureLoad(tex, clamp(base + vec2<i32>(0, 1), vec2<i32>(0), maxCoord), 0).${channel}`
@@ -99,7 +103,7 @@ export default class WebGPUDefault16Render extends WebGPUDefaultRender {
           let base = vec2<i32>(floor(coord));
           let f = fract(coord);
 
-          let maxCoord = vec2<i32>(textureDimensions(tex)) - 1;
+          let maxCoord = vec2<i32>(${planeWidth}, vec2<i32>(textureDimensions(tex)).y) - 1;
 
           let p00 = ${p00};
           let p10 = ${p10};
@@ -128,15 +132,15 @@ export default class WebGPUDefault16Render extends WebGPUDefaultRender {
       maxes[i] = (1 << com.depth) - 1
     })
 
-    let ySampleFn = generateSampleFnCode('y', channelMap[descriptor.comp[0].offset / bytes[0]], shifts[0], maxes[0])
+    let ySampleFn = generateSampleFnCode('y', width, channelMap[descriptor.comp[0].offset / bytes[0]], shifts[0], maxes[0])
     let uSampleFn = descriptor.comp[1]
-      ? generateSampleFnCode('u', channelMap[descriptor.comp[1].offset / bytes[1]], shifts[1], maxes[1])
+      ? generateSampleFnCode('u', width >>> descriptor.log2ChromaW, channelMap[descriptor.comp[1].offset / bytes[1]], shifts[1], maxes[1])
       : ''
     let vSampleFn = descriptor.comp[2]
-      ? generateSampleFnCode('v', channelMap[descriptor.comp[2].offset / bytes[2]], shifts[2], maxes[2])
+      ? generateSampleFnCode('v', width >>> descriptor.log2ChromaW, channelMap[descriptor.comp[2].offset / bytes[2]], shifts[2], maxes[2])
       : ''
     let aSampleFn = (descriptor.flags & AVPixelFormatFlags.ALPHA)
-      ? generateSampleFnCode('a', channelMap[descriptor.comp[descriptor.comp.length - 1].offset / bytes[descriptor.comp.length - 1]], shifts[descriptor.comp.length - 1], maxes[descriptor.comp.length - 1])
+      ? generateSampleFnCode('a', width, channelMap[descriptor.comp[descriptor.comp.length - 1].offset / bytes[descriptor.comp.length - 1]], shifts[descriptor.comp.length - 1], maxes[descriptor.comp.length - 1])
       : ''
 
     let swapFn = descriptor.flags & AVPixelFormatFlags.BIG_ENDIAN
@@ -455,7 +459,7 @@ export default class WebGPUDefault16Render extends WebGPUDefaultRender {
       this.currentDescriptor = descriptor
       this.currentColorTransformOptions = colorTransformOptions
 
-      this.generateFragmentSource(descriptor, colorTransformOptions)
+      this.generateFragmentSource(descriptor, colorTransformOptions, this.videoWidth)
 
       this.layout()
 
@@ -492,7 +496,7 @@ export default class WebGPUDefault16Render extends WebGPUDefaultRender {
           AVColorRange.AVCOL_RANGE_JPEG
         )
       }
-      this.generateFragmentSource(this.currentDescriptor, this.currentColorTransformOptions)
+      this.generateFragmentSource(this.currentDescriptor, this.currentColorTransformOptions, this.videoWidth)
       const hdrBuffer = mapUint8Array(addressof(this.hdrMetadata), sizeof(HdrMetadata)).slice()
       this.device.queue.writeBuffer(
         this.hdrMetadataBuffer,
