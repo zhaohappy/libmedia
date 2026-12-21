@@ -904,13 +904,12 @@ export default class IMpegpsFormat extends IFormat {
           }
           list.push(payload)
           if (list.length > 1) {
-            const dtsDelta = (this.context.pes.dts - slice.dts) / static_cast<int64>(list.length)
-            const ptsDelta = (this.context.pes.pts - slice.pts) / static_cast<int64>(list.length)
+            const times = mpegps.getPictureTimestamps(list, slice.dts, slice.pts, this.context.pes.dts, this.context.pes.pts)
             for (let i = 0; i < list.length; i++) {
               slice.buffers.length = 0
               slice.buffers.push(list[i])
-              slice.dts += dtsDelta * static_cast<int64>(i)
-              slice.pts += ptsDelta * static_cast<int64>(i)
+              slice.dts = times[i].dts
+              slice.pts = times[i].pts
               if (i === 0) {
                 this.parseSlice(slice, formatContext, avpacket, stream)
               }
