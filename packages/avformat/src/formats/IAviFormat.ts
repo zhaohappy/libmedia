@@ -514,6 +514,14 @@ export default class IAviFormat extends IFormat {
                   logger.debug(`overriding invalid dshow_block_align of ${streamContext.dshowBlockAlign}`)
                   streamContext.dshowBlockAlign = 0
                 }
+                // FFmpeg writes there the size of a PCM sample for DTS
+                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS
+                  && streamContext.dshowBlockAlign
+                  && streamContext.dshowBlockAlign <= stream.codecpar.chLayout.nbChannels * 2
+                ) {
+                  logger.debug(`overriding invalid dshow_block_align of ${streamContext.dshowBlockAlign}`)
+                  streamContext.dshowBlockAlign = 0
+                }
                 if (stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_AAC && streamContext.dshowBlockAlign == 1024 && streamContext.dwSampleSize == 1024
                   || stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_AAC && streamContext.dshowBlockAlign == 4096 && streamContext.dwSampleSize == 4096
                   || stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_MP3 && streamContext.dshowBlockAlign == 1152 && streamContext.dwSampleSize == 1152
