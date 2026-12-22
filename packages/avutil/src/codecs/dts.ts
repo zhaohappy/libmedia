@@ -23,8 +23,6 @@
  *
  */
 
-import { align } from '@libmedia/common/math'
-
 import {
   BitReader,
   type Uint8ArrayInterface
@@ -87,7 +85,7 @@ export function parseHeader(buf: Uint8ArrayInterface) {
   info.deficitSamples = bitReader.readU(5) + 1
   info.crcFlag = bitReader.readU1()
   info.sampleBlock = bitReader.readU(7) + 1
-  info.frameSize = align(bitReader.readU(14) + 1, 4)
+  info.frameSize = bitReader.readU(14) + 1
   info.channelIndex = bitReader.readU(6)
   info.sampleRateIndex = bitReader.readU(4)
   info.bitrateIndex = bitReader.readU(5)
