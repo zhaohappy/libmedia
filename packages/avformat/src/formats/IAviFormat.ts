@@ -593,7 +593,8 @@ export default class IAviFormat extends IFormat {
                 streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
               })
               const ret = await this.readOdmlIndex(formatContext)
-              await formatContext.ioReader.seek(now)
+              // do not fill the buffer: there is nothing left to read when the end was reached
+              await formatContext.ioReader.seek(now, false, false)
               if (ret < 0) {
                 return ret
               }
