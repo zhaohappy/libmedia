@@ -61,7 +61,8 @@ import {
   AVCodecParameterFlags,
   nalu as naluUtil,
   destroyAVPacket,
-  createAVPacket
+  createAVPacket,
+  unrefAVPacket
 } from '@libmedia/avutil'
 
 import {
@@ -520,7 +521,9 @@ export default class IAviFormat extends IFormat {
                   logger.debug('overriding sample_size')
                   streamContext.dwSampleSize = 0
                 }
-                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3) {
+                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3
+                  || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP2
+                ) {
                   streamContext.filter = new Mp32RawFilter()
                 }
                 else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS) {
@@ -1039,7 +1042,7 @@ export default class IAviFormat extends IFormat {
     }
   }
 
-  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+  private async readChunk(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
 
     if (this.context.currentIndex < 0) {
       if (this.context.nonInterleaved && formatContext.streams.length > 1) {
@@ -1155,20 +1158,35 @@ export default class IAviFormat extends IFormat {
       this.context.currentIndex = -1
       this.context.packetSize = 0
     }
-    if (streamContext.filter) {
-      let ret = 0
-      ret = streamContext.filter.sendAVPacket(avpacket)
 
-      if (ret < 0) {
-        logger.error('send avpacket to bsf failed')
-        return errorType.DATA_INVALID
+    return 0
+  }
+
+  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+    while (true) {
+      let ret = await this.readChunk(formatContext, avpacket)
+
+      if (ret !== 0) {
+        return ret
       }
 
-      ret = streamContext.filter.receiveAVPacket(avpacket)
+      const stream = formatContext.getStreamByIndex(avpacket.streamIndex)
+      const filter = (stream.privData as AVIStreamContext).filter
 
-      if (ret < 0) {
-        logger.error('receive avpacket from bsf failed')
-        return errorType.DATA_INVALID
+      if (!filter) {
+        return 0
+      }
+
+      // a chunk may cut a frame anywhere, and a seek may land in the middle of one: what has no frame header is dropped
+      if (filter.sendAVPacket(avpacket) < 0) {
+        logger.debug(`drop the data without frame header, stream: ${stream.index}, pos: ${avpacket.pos}`)
+      }
+
+      unrefAVPacket(avpacket)
+
+      // no frame ends in this chunk, read the next one
+      if (filter.receiveAVPacket(avpacket) < 0) {
+        continue
       }
 
       avpacket.timeBase.den = stream.timeBase.den
