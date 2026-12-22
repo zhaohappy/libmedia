@@ -833,7 +833,7 @@ export default class IAviFormat extends IFormat {
     let dataOffset = 0n
     let anyKey = false
 
-    let nbIndexEntries = size / 16
+    let nbIndexEntries = size >>> 4
 
     if (nbIndexEntries <= 0) {
       return errorType.DATA_INVALID
@@ -926,24 +926,24 @@ export default class IAviFormat extends IFormat {
       streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
     })
 
-    await formatContext.ioReader.seek(this.context.moviEnd)
+    // a file cut short ends before its index, or in the middle of it, whatever size its header tells
+    const end = this.context.ioFileSize > 0n ? this.context.ioFileSize : this.context.fileSize
+    let next = this.context.moviEnd
 
-    while (formatContext.ioReader.getPos() < this.context.fileSize) {
+    while (next + 8n <= end) {
+      await formatContext.ioReader.seek(next)
       const tag = await formatContext.ioReader.readString(4)
       const size = await formatContext.ioReader.readUint32()
-      let next = formatContext.ioReader.getPos()
-      if (next < 0 || next > INT64_MAX - static_cast<int64>(size + (size & 1))) {
+      next = formatContext.ioReader.getPos()
+      if (tag === 'idx1') {
+        const left = end - next
+        await this.readIdx1(formatContext, left < static_cast<int64>(size) ? static_cast<int32>(left) : size)
         break
       }
       next += static_cast<int64>(size + (size & 1))
-      if (tag === 'idx1') {
-        await this.readIdx1(formatContext, size)
-        break
-      }
-      await formatContext.ioReader.seek(next)
     }
 
-    await formatContext.ioReader.seek(pos)
+    await formatContext.ioReader.seek(pos, false, false)
 
     this.context.indexLoaded = true
     formatContext.streams.forEach((stream) => {
