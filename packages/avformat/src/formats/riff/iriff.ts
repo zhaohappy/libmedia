@@ -179,11 +179,13 @@ export async function readWaveformatex(ioReader: IOReader, stream: AVStream) {
   const mask: uint32 = await ioReader.readUint32()
   channel.setChannelLayoutFromMask(addressof(stream.codecpar.chLayout), static_cast<uint64>(mask))
   const subFormat = (await ioReader.readHex(16)).toLocaleUpperCase()
-  if (subFormat.slice(4) === AMBISONIC_BASE_GUID
-    || subFormat.slice(4) === BROKEN_BASE_GUID
-    || subFormat.slice(4) === MEDIASUBTYPE_BASE_GUID
+  // the 4 first bytes are the tag, the 12 others tell so
+  const base = subFormat.slice(8)
+  if (base === AMBISONIC_BASE_GUID
+    || base === BROKEN_BASE_GUID
+    || base === MEDIASUBTYPE_BASE_GUID
   ) {
-    stream.codecpar.codecTag = await ioReader.readUint32()
+    stream.codecpar.codecTag = parseInt(subFormat.slice(6, 8) + subFormat.slice(4, 6) + subFormat.slice(2, 4) + subFormat.slice(0, 2), 16)
     stream.codecpar.codecId = getWavCodecId(reinterpret_cast<int32>(stream.codecpar.codecTag), stream.codecpar.bitsPerCodedSample)
   }
   else {
