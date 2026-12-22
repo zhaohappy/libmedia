@@ -590,6 +590,7 @@ export default class IAviFormat extends IFormat {
               formatContext.streams.forEach((stream) => {
                 const streamContext = stream.privData as AVIStreamContext
                 currentDts[stream.index] = streamContext.currentDts
+                streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
               })
               const ret = await this.readOdmlIndex(formatContext)
               await formatContext.ioReader.seek(now)
@@ -910,21 +911,23 @@ export default class IAviFormat extends IFormat {
   }
 
   private async loadIndex(formatContext: AVIFormatContext) {
+    if (this.context.moviEnd >= this.context.fileSize) {
+      return
+    }
+
     let pos = formatContext.ioReader.getPos()
 
     const currentDts: Record<int32, int64> = {}
     formatContext.streams.forEach((stream) => {
       const streamContext = stream.privData as AVIStreamContext
       currentDts[stream.index] = streamContext.currentDts
+      // the index counts from the start of the stream, whatever has been played when it is loaded
+      streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
     })
-
-    if (this.context.moviEnd >= this.context.fileSize) {
-      return
-    }
 
     await formatContext.ioReader.seek(this.context.moviEnd)
 
-    while (true) {
+    while (formatContext.ioReader.getPos() < this.context.fileSize) {
       const tag = await formatContext.ioReader.readString(4)
       const size = await formatContext.ioReader.readUint32()
       let next = formatContext.ioReader.getPos()
@@ -1195,7 +1198,7 @@ export default class IAviFormat extends IFormat {
 
       while (true) {
         const avpacket = this.cacheAVPacket || createAVPacket()
-        ret = streamContext.filter.receiveAVPacket(avpacket)
+        ret = filter.receiveAVPacket(avpacket)
         if (ret === 0) {
           avpacket.timeBase.den = stream.timeBase.den
           avpacket.timeBase.num = stream.timeBase.num
@@ -1208,9 +1211,9 @@ export default class IAviFormat extends IFormat {
           break
         }
       }
-    }
 
-    return 0
+      return 0
+    }
   }
 
   private async syncChunk(formatContext: AVIFormatContext) {
@@ -1310,6 +1313,28 @@ export default class IAviFormat extends IFormat {
     return 0
   }
 
+  /**
+   * the sample at timestamp, for a video the keyframe at or before it
+   */
+  private getSampleIndex(stream: AVStream, timestamp: int64) {
+    const streamContext = stream.privData as AVIStreamContext
+    const samples = streamContext.samples
+
+    // the dts of the samples are in bytes when dwSampleSize is set
+    timestamp *= static_cast<int64>(Math.max(streamContext.dwSampleSize, 1) as int32)
+
+    // the first sample after timestamp
+    const next = array.binarySearch(samples, (sample) => sample.dts > timestamp ? -1 : 1)
+    let index = Math.max((next < 0 ? samples.length : next) - 1, 0)
+
+    if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
+      while (index > 0 && !samples[index].key) {
+        index--
+      }
+    }
+    return index
+  }
+
   public async seek(formatContext: AVIFormatContext, stream: AVStream, timestamp: int64, flags: int32): Promise<int64> {
 
     const now = formatContext.ioReader.getPos()
@@ -1341,80 +1366,44 @@ export default class IAviFormat extends IFormat {
       return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
     }
 
-    let pos = NOPTS_VALUE_BIGINT
+    let index = this.getSampleIndex(stream, timestamp)
+    let pos = streamContext.samples[index].pos
 
-    let index = array.binarySearch(streamContext.samples, (item) => {
-      if (item.dts > timestamp) {
-        return -1
+    // the other streams go to the time of the keyframe
+    timestamp = streamContext.samples[index].dts / static_cast<int64>(Math.max(streamContext.dwSampleSize, 1) as int32)
+
+    streamContext.currentSample = index
+
+    array.each(formatContext.streams, (st) => {
+      const stContext = st.privData as AVIStreamContext
+      if (st !== stream && stContext.samples?.length) {
+        stContext.currentSample = this.getSampleIndex(st, avRescaleQ(timestamp, stream.timeBase, st.timeBase))
+        pos = bigint.min(pos, stContext.samples[stContext.currentSample].pos)
       }
-      else if (item.dts === timestamp) {
-        return 0
-      }
-      return 1
     })
 
-    if (index > -1 && stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
-      let i = index
-      for (; i >= 0; i--) {
-        if (streamContext.samples[i].key) {
-          index = i
-          break
+    array.each(formatContext.streams, (st) => {
+      const stContext = st.privData as AVIStreamContext
+      if (stContext.samples?.length) {
+        // the file is read on from pos: each stream counts its dts from its first sample after it
+        while (!this.context.nonInterleaved
+          && stContext.currentSample > 0
+          && stContext.samples[stContext.currentSample - 1].pos >= pos
+        ) {
+          stContext.currentSample--
         }
+        stContext.currentDts = stContext.samples[stContext.currentSample].dts
+        stContext.sampleEnd = false
       }
-      if (i < 0) {
-        index = -1
+      if (stContext.filter) {
+        stContext.filter.reset()
       }
-    }
+    })
 
-    if (index > -1) {
-      streamContext.currentDts = streamContext.samples[index].dts
-      streamContext.sampleEnd = false
-      streamContext.currentSample = index
-      pos = streamContext.samples[index].pos
-      array.each(formatContext.streams, (st) => {
-        if (st !== stream) {
-          const stContext = st.privData as AVIStreamContext
-          let timestamp = avRescaleQ(streamContext.currentDts, stream.timeBase, st.timeBase)
+    await formatContext.ioReader.seek(pos)
+    this.context.currentIndex = -1
 
-          let index = array.binarySearch(stContext.samples, (sample) => {
-            if (sample.dts > timestamp) {
-              return -1
-            }
-            else if (sample.dts === timestamp) {
-              return 0
-            }
-            return 1
-          })
-
-          if (index > -1 && st.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
-            let i = index
-            for (; i >= 0; i--) {
-              if (stContext.samples[i].key) {
-                index = i
-                break
-              }
-            }
-            if (i < 0) {
-              index = -1
-            }
-          }
-
-          if (index >= 0) {
-            pos = bigint.min(pos, stContext.samples[index].pos)
-            stContext.currentDts = stContext.samples[index].dts
-            stContext.currentSample = index
-            stContext.sampleEnd = false
-          }
-        }
-      })
-
-      if (pos !== NOPTS_VALUE_BIGINT) {
-        await formatContext.ioReader.seek(pos)
-        this.context.currentIndex = -1
-      }
-      return now
-    }
-    return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
+    return now
   }
 
   public getAnalyzeStreamsCount(): number {
