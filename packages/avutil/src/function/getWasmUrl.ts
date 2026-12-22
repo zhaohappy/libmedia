@@ -42,6 +42,7 @@ export default function getWasmUrl(baseUrl: string, type: 'decoder' | 'encoder' 
           return `${baseUrl}/decode/dca${tag}.wasm`
         // MP3
         case AVCodecID.AV_CODEC_ID_MP3:
+        case AVCodecID.AV_CODEC_ID_MP2:
           return `${baseUrl}/decode/mp3${tag}.wasm`
         // HEVC
         case AVCodecID.AV_CODEC_ID_HEVC:

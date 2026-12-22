@@ -62,6 +62,7 @@ The 64 version uses the 64-bit WebAssembly instruction set (wasm64) and includes
 | msmpeg4     | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | aac         | ✅         | ✅          | ✅          | ✅            | ✅                 |
 | mp3         | ✅         | ✅          | ✅          | ✅            | ✅                 |
+| mp2         | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | opus        | ✅         | ✅          | ✅          | ✅            | ✅                 |
 | flac        | ✅         | ✅          | ✅          | ✅            | ❌                 |
 | speex       | ✅         | ✅          | ✅          | ✅            | ❌                 |
