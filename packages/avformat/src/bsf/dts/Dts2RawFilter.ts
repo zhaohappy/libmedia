@@ -91,7 +91,8 @@ export default class Dts2RawFilter extends AVBSFilter {
 
     while (i < buffer.length) {
 
-      if (i > buffer.length - 6) {
+      // parseHeader reads 75 bits
+      if (i > buffer.length - 10) {
         this.cache = buffer.subarray(i)
         this.lastDts = lastDts
         return 0
