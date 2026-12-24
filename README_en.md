@@ -227,6 +227,7 @@ But some dependent libraries are under GPL license. If you use these dependent l
  - [ass.js](https://github.com/weizhenye/ASS): MIT
  - [ass-compiler](https://github.com/weizhenye/ass-compiler): MIT
  - [yox](https://github.com/yoxjs/yox): MIT
+ - [fflate](https://github.com/101arrowz/fflate): MIT
 
 Copyright (C) 2024-present, Gaoxing Zhao
 

@@ -172,14 +172,14 @@ export default class IMatroskaFormat extends IFormat {
     formatContext.privateData = this.context = context
   }
 
-  private analyzeStreams(formatContext: AVIFormatContext) {
+  private async analyzeStreams(formatContext: AVIFormatContext) {
 
     let duration = NOPTS_VALUE_BIGINT
 
     const tag2CodecId = this.context.header.docType === 'webm' ? WebmTag2CodecId : MkvTag2CodecId
 
     if (this.context.tracks) {
-      array.each(this.context.tracks.entry, (track) => {
+      for (let track of this.context.tracks.entry) {
         const stream = formatContext.createStream()
         stream.privData = track
         stream.codecpar.codecId = tag2CodecId[track.codecId] || AVCodecID.AV_CODEC_ID_NONE
@@ -465,14 +465,23 @@ export default class IMatroskaFormat extends IFormat {
         }
 
         if (track.encodings) {
-          array.each(track.encodings.entry, (entry) => {
-            if (entry.compression && isDef(entry.compression.algo)) {
+          for (let entry of track.encodings.entry) {
+            if (entry.compression) {
               track.needDecompression = true
+              if (!isDef(entry.compression.algo)) {
+                entry.compression.algo = MATROSKATrackEncodingComp.Z_LIB
+              }
+              if (entry.compression.algo === MATROSKATrackEncodingComp.Z_LIB) {
+                try {
+                  entry.compression.fn = (await import('fflate')).unzlibSync
+                }
+                catch (e) {}
+              }
             }
             if (entry.encryption && isDef(entry.encryption.algo)) {
               track.needDecryption = true
             }
-          })
+          }
         }
         if (track.blockAdditionMappings) {
           array.each(track.blockAdditionMappings, (addition) => {
@@ -491,7 +500,7 @@ export default class IMatroskaFormat extends IFormat {
             }
           })
         }
-      })
+      }
     }
 
     if (this.context.attachments) {
@@ -740,7 +749,7 @@ export default class IMatroskaFormat extends IFormat {
       await formatContext.ioReader.seek(this.context.firstCluster)
     }
 
-    this.analyzeStreams(formatContext)
+    await this.analyzeStreams(formatContext)
 
     return 0
   }
@@ -930,7 +939,7 @@ export default class IMatroskaFormat extends IFormat {
     const trackTimestampScale = track.timeScale || 1
 
     if (track.needDecryption) {
-      throw new Error('not support encryption stream')
+      logger.fatal(`not support encryption stream, track: ${track.codecId}`)
     }
 
     // 纳秒时间戳
@@ -958,6 +967,7 @@ export default class IMatroskaFormat extends IFormat {
       let size = frameSize[i]
       let offset = 0
       let header: Uint8Array
+      let frameData = this.blockReader.readBuffer(frameSize[i])
 
       if (track.needDecompression) {
         const compression = track.encodings.entry.find((entry) => {
@@ -969,6 +979,13 @@ export default class IMatroskaFormat extends IFormat {
             size += header.length
             offset = header.length
             break
+          case MATROSKATrackEncodingComp.Z_LIB: {
+            if (compression.compression.fn) {
+              frameData = compression.compression.fn(frameData)
+              size = frameData.length
+            }
+            break
+          }
           default:
             logger.fatal(`not support compression stream, algo: ${compression.compression.algo}`)
         }
@@ -987,7 +1004,7 @@ export default class IMatroskaFormat extends IFormat {
       if (header) {
         memcpyFromUint8Array(data, offset, header)
       }
-      memcpyFromUint8Array(data + offset, frameSize[i], this.blockReader.readBuffer(frameSize[i]))
+      memcpyFromUint8Array(data + reinterpret_cast<size>(offset as uint32), size - offset, frameData)
 
       addAVPacketData(avpacket, data, size)
 

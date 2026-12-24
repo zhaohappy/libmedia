@@ -85,6 +85,7 @@
     "ass-compiler": "^0.1.15",
     "assjs": "0.1.4",
     "commander": "^13.1.0",
+    "fflate": "^0.8.4",
     "yox": "^1.0.0-alpha.408"
   }
 }

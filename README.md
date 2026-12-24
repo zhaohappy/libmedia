@@ -226,6 +226,7 @@ libmedia 使用 LGPL 开源协议，你需要遵守协议要求，详情查看 [
  - [ass.js](https://github.com/weizhenye/ASS): MIT
  - [ass-compiler](https://github.com/weizhenye/ass-compiler): MIT
  - [yox](https://github.com/yoxjs/yox): MIT
+ - [fflate](https://github.com/101arrowz/fflate): MIT
 
 版权所有 (C) 2024-现在 赵高兴
 
