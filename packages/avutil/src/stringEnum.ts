@@ -131,6 +131,7 @@ export const AudioCodecString2CodecId = {
   'eac3': AVCodecID.AV_CODEC_ID_EAC3,
   'dts': AVCodecID.AV_CODEC_ID_DTS,
   'mp3': AVCodecID.AV_CODEC_ID_MP3,
+  'mp2': AVCodecID.AV_CODEC_ID_MP2,
   'opus': AVCodecID.AV_CODEC_ID_OPUS,
   'flac': AVCodecID.AV_CODEC_ID_FLAC,
   'speex': AVCodecID.AV_CODEC_ID_SPEEX,

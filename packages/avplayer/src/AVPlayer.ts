@@ -461,6 +461,7 @@ export const AVPlayerSupportedCodecs = [
 
   AVCodecID.AV_CODEC_ID_AAC,
   AVCodecID.AV_CODEC_ID_MP3,
+  AVCodecID.AV_CODEC_ID_MP2,
   AVCodecID.AV_CODEC_ID_OPUS,
   AVCodecID.AV_CODEC_ID_FLAC,
   AVCodecID.AV_CODEC_ID_SPEEX,

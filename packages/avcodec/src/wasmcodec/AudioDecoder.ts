@@ -24,6 +24,7 @@
  */
 
 import {
+  AVCodecID,
   type AVCodecParameters,
   type AVPacket,
   type AVFramePool,
@@ -116,6 +117,12 @@ export default class WasmAudioDecoder {
       accessof(optsP) <- this.decoderOptions
     }
 
+    // the mp3 decoder decodes every layer of MPEG audio, but opens only under its own id
+    const codecId = parameters.codecId
+    if (codecId === AVCodecID.AV_CODEC_ID_MP2) {
+      parameters.codecId = AVCodecID.AV_CODEC_ID_MP3
+    }
+
     let ret = 0
     if (support.jspi) {
       ret = await this.decoder.invokeAsync<int32>('decoder_open', parameters, nullptr, 1, optsP)
@@ -124,6 +131,8 @@ export default class WasmAudioDecoder {
       ret = this.decoder.invoke<int32>('decoder_open', parameters, nullptr, 1, optsP)
       await this.decoder.childThreadsReady()
     }
+
+    parameters.codecId = codecId
 
     this.decoderOptions = accessof(optsP)
 
