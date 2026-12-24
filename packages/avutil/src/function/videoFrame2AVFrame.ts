@@ -46,11 +46,10 @@ export function mapColorTrc(colorTrc: VideoTransferCharacteristics) {
   return colorTrcMap[colorTrc] ?? AVColorTransferCharacteristic.AVCOL_TRC_BT709
 }
 
-export async function videoFrame2AVFrame<T extends pointer<AVFrame> = pointer<AVFrame>>(videoFrame: VideoFrame, avframe: T = nullptr) {
-  if (avframe === nullptr) {
-    avframe = createAVFrame() as T
-  }
-  else {
+export async function videoFrame2AVFrame<T extends pointer<AVFrame> = pointer<AVFrame>>(videoFrame: VideoFrame, frame: T = nullptr) {
+  // typed pointer<AVFrame> to be compiled to memory accesses, which a generic T is not
+  const avframe: pointer<AVFrame> = frame === nullptr ? createAVFrame() : frame
+  if (frame !== nullptr) {
     unrefAVFrame(avframe)
   }
 
