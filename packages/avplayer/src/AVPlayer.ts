@@ -486,7 +486,8 @@ export const AVPlayerSupportedCodecs = [
   AVCodecID.AV_CODEC_ID_SSA,
   AVCodecID.AV_CODEC_ID_TTML,
   AVCodecID.AV_CODEC_ID_MOV_TEXT,
-  AVCodecID.AV_CODEC_ID_TEXT
+  AVCodecID.AV_CODEC_ID_TEXT,
+  AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE
 ]
 
 export const AVPlayerMSESupportedCodecs = [

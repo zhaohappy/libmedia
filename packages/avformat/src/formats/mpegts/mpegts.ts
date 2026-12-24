@@ -337,7 +337,9 @@ export const enum TSStreamType {
   AUDIO_DTS = 0x82,
   AUDIO_TRUEHD = 0x83,
   kSCTE35 = 0x86,
-  AUDIO_EAC3 = 0x87
+  AUDIO_EAC3 = 0x87,
+
+  SUBTITLE_PGS = 0x90
 }
 
 /**
@@ -388,7 +390,8 @@ export const StreamType2AVCodecId: Partial<Record<TSStreamType, [AVMediaType, AV
   [TSStreamType.AUDIO_EAC3]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_EAC3],
   [TSStreamType.AUDIO_DTS]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_DTS],
   [TSStreamType.VIDEO_VC1]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_VC1],
-  [TSStreamType.AUDIO_TRUEHD]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_TRUEHD]
+  [TSStreamType.AUDIO_TRUEHD]: [AVMediaType.AVMEDIA_TYPE_AUDIO, AVCodecID.AV_CODEC_ID_TRUEHD],
+  [TSStreamType.SUBTITLE_PGS]: [AVMediaType.AVMEDIA_TYPE_SUBTITLE, AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE]
 }
 
 export const REGDType2AVCodecId: Record<string, [AVMediaType, AVCodecID]> = {

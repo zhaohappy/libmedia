@@ -138,6 +138,7 @@ export interface TrackOperation {
 export interface TrackEncodingCompression {
   algo?: int32
   settings?: EbmlBin
+  fn?: (data: Uint8Array) => Uint8Array
 }
 
 export interface TrackEncodingEncryption {

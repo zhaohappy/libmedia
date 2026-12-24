@@ -48,6 +48,7 @@ import {
 } from '@libmedia/avutil'
 
 import {
+  AV_MILLI_TIME_BASE,
   AV_MILLI_TIME_BASE_Q
 } from '@libmedia/avutil/internal'
 
@@ -76,6 +77,8 @@ import {
 import {
   IPCPort
 } from '@libmedia/common/network'
+import { BitmapRender, type BitmapEvent } from './BitmapRender'
+import type { Render } from './Render'
 
 export interface SubtitleRenderOptions {
   delay?: int64
@@ -223,9 +226,9 @@ export default class SubtitleRender {
   private leftPorts: Map<string, IPCPort>
   private currentPort: string
 
-  private render: AssRender
+  private render: Render
 
-  private queue: AssEvent[]
+  private queue: (AssEvent | BitmapEvent)[]
 
   private ended: boolean
 
@@ -255,13 +258,7 @@ export default class SubtitleRender {
     }
 
     this.createDecoder()
-
-    this.render = new AssRender(this.options.dom, {
-      header: this.getAssHeader(this.options.codecpar),
-      container: this.options.container,
-      videoWidth: this.options.videoWidth,
-      videoHeight: this.options.videoHeight
-    })
+    this.createRender()
 
     this.loop = new LoopTask(() => {
 
@@ -329,13 +326,52 @@ export default class SubtitleRender {
           else if (rect.type === AVSubtitleType.SUBTITLE_WEBVTT) {
             this.queue.push(this.webvtt2AssEvent(rect.text, subtitle.pts, subtitle.pts + subtitle.duration))
           }
-          else {
+          else if (rect.type === AVSubtitleType.SUBTITLE_TEXT) {
             this.queue.push(this.text2AssEvent(rect.text, subtitle.pts, subtitle.pts + subtitle.duration))
+          }
+          else if (rect.type === AVSubtitleType.SUBTITLE_BITMAP) {
+            this.queue.push({
+              Start: subtitle.pts,
+              End: subtitle.pts + subtitle.duration,
+              x: rect.x,
+              y: rect.y,
+              image: rect.image,
+              cropX: rect.cropX,
+              cropY: rect.cropY,
+              cropWidth: rect.cropWidth,
+              cropHeight: rect.cropHeight,
+              width: subtitle.width,
+              height: subtitle.height
+            })
           }
         }
       }
     })
     this.decoder.open(this.options.codecpar)
+  }
+
+  private createRender() {
+    if (this.render) {
+      this.render.destroy()
+    }
+    if (this.options.codecpar.codecId === AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE
+      || this.options.codecpar.codecId === AVCodecID.AV_CODEC_ID_DVD_SUBTITLE
+      || this.options.codecpar.codecId === AVCodecID.AV_CODEC_ID_DVB_SUBTITLE
+    ) {
+      this.render = new BitmapRender(this.options.dom, {
+        container: this.options.container,
+        videoWidth: this.options.videoWidth,
+        videoHeight: this.options.videoHeight
+      })
+    }
+    else {
+      this.render = new AssRender(this.options.dom, {
+        header: this.getAssHeader(this.options.codecpar),
+        container: this.options.container,
+        videoWidth: this.options.videoWidth,
+        videoHeight: this.options.videoHeight
+      })
+    }
   }
 
   private text2AssEvent(text: string, start: int64, end: int64) {
@@ -393,6 +429,8 @@ export default class SubtitleRender {
     else if (this.loop && currentPort === this.currentPort) {
       avpacket.pts = avRescaleQ2(avpacket.pts, addressof(avpacket.timeBase), AV_MILLI_TIME_BASE_Q)
       avpacket.duration = avRescaleQ2(avpacket.duration, addressof(avpacket.timeBase), AV_MILLI_TIME_BASE_Q)
+      avpacket.timeBase.den = AV_MILLI_TIME_BASE
+      avpacket.timeBase.num = 1
       const ret = this.decoder.decode(avpacket)
       if (this.avpacketPool) {
         this.avpacketPool.release(avpacket)
@@ -451,7 +489,7 @@ export default class SubtitleRender {
   public reopenDecoder(codecpar: pointer<AVCodecParameters>) {
     this.options.codecpar = codecpar
     this.createDecoder()
-    this.render.updateHeader(this.getAssHeader(codecpar))
+    this.createRender()
   }
 
   public updateVideoResolution(videoWidth: number, videoHeight: number) {

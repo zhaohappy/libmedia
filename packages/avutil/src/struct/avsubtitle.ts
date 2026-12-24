@@ -28,6 +28,10 @@ import type { AVRational } from './rational'
 export const enum AVSubtitleType {
   SUBTITLE_NONE,
   /**
+   * A bitmap, pict will be set
+   */
+  SUBTITLE_BITMAP,
+  /**
    * Plain text, the text field must be set by the decoder and is
    * authoritative. ass and pict fields may contain approximations.
    */
@@ -46,14 +50,74 @@ export const enum AVSubtitleType {
 }
 
 export interface AVSubtitleRect {
+  /**
+   * 字幕 flags
+   */
   flags: int32
+  /**
+   * 字幕类型
+   */
   type: AVSubtitleType
-  text: string
+  /**
+   * 文本字幕内容
+   */
+  text?: string
+  /**
+   * 位图字幕
+   */
+  /**
+   * 字幕在字幕画布上的 x 偏移
+   */
+  x?: int32
+  /**
+   * 字幕在字幕画布上的 y 偏移
+   */
+  y?: int32
+  /**
+   * 字幕 image 的裁剪 x
+   */
+  cropX?: int32
+  /**
+   * 字幕 image 的裁剪 y
+   */
+  cropY?: int32
+  /**
+   * 字幕 image 的裁剪 width
+   */
+  cropWidth?: int32
+  /**
+   * 字幕 image 的裁剪 height
+   */
+  cropHeight?: int32
+  /**
+   * 字幕位图数据
+   */
+  image?: ImageData
 }
 
 export interface AVSubtitle {
+  /**
+   * 字幕显示时间戳
+   */
   pts: int64
+  /**
+   * 字幕时长
+   */
   duration: int64
+  /**
+   * 字幕时间基
+   */
   timeBase: AVRational
+  /**
+   * 字幕框
+   */
   rects: AVSubtitleRect[]
+  /**
+   * 字幕画布宽度
+   */
+  width?: int32
+  /**
+   * 字幕画布高度
+   */
+  height?: int32
 }

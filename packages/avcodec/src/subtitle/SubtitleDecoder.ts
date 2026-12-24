@@ -37,6 +37,7 @@ import AssDecoder from './decoder/AssDecoder'
 import TtmlDecoder from './decoder/TtmlDecoder'
 import TimedTextDecoder from './decoder/TimedTextDecoder'
 import TextDecoder from './decoder/TextDecoder'
+import PgsDecoder from './decoder/PgsDecoder'
 
 export type SubtitleDecoderOptions = {
   onReceiveSubtitle?: (subtitle: AVSubtitle) => void
@@ -104,6 +105,9 @@ export default class SubtitleDecoder {
       case AVCodecID.AV_CODEC_ID_SSA:
       case AVCodecID.AV_CODEC_ID_ASS:
         this.decoder = new AssDecoder()
+        break
+      case AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE:
+        this.decoder = new PgsDecoder()
         break
       default:
         return errorType.CODEC_NOT_SUPPORT

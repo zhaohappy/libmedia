@@ -33,7 +33,7 @@ import {
 import Decoder from './Decoder'
 import { text } from '@libmedia/common'
 
-export default class TextDecoder extends Decoder {
+export default class AssDecoder extends Decoder {
 
   private queue: {
     pts: int64
