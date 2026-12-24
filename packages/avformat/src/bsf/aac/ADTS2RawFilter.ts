@@ -59,16 +59,14 @@ import {
   aac
 } from '@libmedia/avutil/internal'
 
+const ADTS_HEADER_SIZE = 7
+
 interface CacheItem {
   duration: number
   dts: bigint
   buffer: Uint8Array
   extradata: Uint8Array
   pos: int64
-}
-
-interface PendingItem extends CacheItem {
-  miss: number
 }
 
 export default class ADTS2RawFilter extends AVBSFilter {
@@ -80,7 +78,10 @@ export default class ADTS2RawFilter extends AVBSFilter {
   }
 
   private caches: CacheItem[]
-  private pendingItem: PendingItem
+  private cache: Uint8Array
+  private lastDts: int64
+  // the frame header has to be searched for, after a seek or some broken data
+  private searching: boolean
 
   public init(codecpar: pointer<AVCodecParameters>, timeBase: pointer<AVRational>): number {
     super.init(codecpar, timeBase)
@@ -98,21 +99,35 @@ export default class ADTS2RawFilter extends AVBSFilter {
   public sendAVPacket(avpacket: pointer<AVPacket>): number {
     let i = 0
 
-    let lastDts = avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts
-    let buffer = mapUint8Array(avpacket.data, reinterpret_cast<size>(avpacket.size)).slice()
+    let firstGot = false
+    let hasCache = !!this.cache
+    let lastDts = hasCache ? this.lastDts : (avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts)
+    let buffer: Uint8Array<ArrayBufferLike> = mapUint8Array(avpacket.data, reinterpret_cast<size>(avpacket.size)).slice()
 
-    if (this.pendingItem) {
-      this.pendingItem.buffer = concatTypeArray(Uint8Array, [this.pendingItem.buffer, buffer.subarray(0, this.pendingItem.miss)])
-      buffer = buffer.subarray(this.pendingItem.miss)
-      this.caches.push(this.pendingItem)
-      this.pendingItem = null
+    if (hasCache) {
+      buffer = concatTypeArray(Uint8Array, [this.cache, buffer])
+      this.cache = null
     }
 
     while (i < buffer.length) {
 
+      if (i > buffer.length - ADTS_HEADER_SIZE) {
+        this.cache = buffer.subarray(i)
+        this.lastDts = lastDts
+        return 0
+      }
+
       const info = aac.parseADTSHeader(buffer.subarray(i))
 
-      if (is.number(info)) {
+      if (is.number(info)
+        || !info.sampleRate
+        || info.framePayloadLength <= 0
+        // the 12 bits of a sync word are easily found in the data, the frame after tells whether it is a header
+        || this.searching
+          && i + info.aacFrameLength <= buffer.length - ADTS_HEADER_SIZE
+          && is.number(aac.parseADTSHeader(buffer.subarray(i + info.aacFrameLength)))
+      ) {
+        this.searching = true
         let j = i + 1
         for (; j < buffer.length - 1; j++) {
           const syncWord = (buffer[j] << 4) | (buffer[j + 1] >> 4)
@@ -127,6 +142,14 @@ export default class ADTS2RawFilter extends AVBSFilter {
         logger.error('AACADTSParser parse failed')
         return errorType.DATA_INVALID
       }
+
+      if (i + info.aacFrameLength > buffer.length) {
+        this.cache = buffer.subarray(i)
+        this.lastDts = lastDts
+        return 0
+      }
+
+      this.searching = false
 
       const item: CacheItem = {
         dts: lastDts,
@@ -171,19 +194,18 @@ export default class ADTS2RawFilter extends AVBSFilter {
         item.extradata = extradata
       }
 
-      if (item.buffer.length < info.framePayloadLength) {
-        this.pendingItem = {
-          ...item,
-          miss: info.framePayloadLength - item.buffer.length
-        }
-      }
-      else {
-        this.caches.push(item)
-      }
+      this.caches.push(item)
 
       i += info.aacFrameLength
       lastDts += duration
+
+      if (!firstGot && hasCache) {
+        firstGot = true
+        lastDts = avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts
+      }
     }
+    this.lastDts = 0n
+
     return 0
   }
 
@@ -215,7 +237,9 @@ export default class ADTS2RawFilter extends AVBSFilter {
   }
 
   public reset(): number {
-    this.pendingItem = null
+    this.cache = null
+    this.lastDts = 0n
+    this.searching = false
     this.caches.length = 0
     return 0
   }

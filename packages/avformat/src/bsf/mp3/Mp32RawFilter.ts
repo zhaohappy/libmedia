@@ -32,8 +32,7 @@ import {
 } from '@libmedia/cheap'
 
 import {
-  concatTypeArray,
-  logger
+  concatTypeArray
 } from '@libmedia/common'
 
 import {
@@ -56,6 +55,8 @@ import {
   mp3
 } from '@libmedia/avutil/internal'
 
+const MP3_HEADER_SIZE = 4
+
 export default class Mp32RawFilter extends AVBSFilter {
 
   private frameHeader: frameHeader.FrameHeader
@@ -70,23 +71,55 @@ export default class Mp32RawFilter extends AVBSFilter {
 
   private cache: Uint8Array
   private lastDts: int64
+  // no frame has been found where one was due, any byte may start the next
+  private searching: boolean
 
   public init(codecpar: pointer<AVCodecParameters>, timeBase: pointer<AVRational>): number {
     super.init(codecpar, timeBase)
 
     this.caches = []
+    this.searching = false
     this.frameHeader = new frameHeader.FrameHeader()
 
     return 0
   }
 
+  /**
+   * the length in bytes of the frame whose header is at offset, 0 when there is no valid header there
+   */
+  private parseFrameLength(buffer: Uint8Array, offset: number): number {
+    if (buffer[offset] !== 0xff || (buffer[offset + 1] & 0xe0) !== 0xe0) {
+      return 0
+    }
+
+    frameHeader.parse(
+      this.frameHeader,
+      (buffer[offset] << 24) | (buffer[offset + 1] << 16) | (buffer[offset + 2] << 8) | buffer[offset + 3]
+    )
+
+    // reserved version, layer and sample rate, free and forbidden bitrate
+    if (this.frameHeader.version === 1
+      || this.frameHeader.layer === 0
+      || this.frameHeader.samplingFrequency === 3
+      || this.frameHeader.bitrateIndex === 0
+      || this.frameHeader.bitrateIndex === 15
+    ) {
+      return 0
+    }
+
+    return frameHeader.getFrameLength(
+      this.frameHeader,
+      mp3.getSampleRateByVersionIndex(this.frameHeader.version, this.frameHeader.samplingFrequency)
+    )
+  }
+
   public sendAVPacket(avpacket: pointer<AVPacket>): number {
     let i = 0
 
-    let lastDts = this.lastDts || (avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts)
+    let hasCache = !!this.cache
+    let lastDts = hasCache ? this.lastDts : (avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts)
     let buffer: Uint8Array<ArrayBufferLike> = mapUint8Array(avpacket.data, reinterpret_cast<size>(avpacket.size)).slice()
     let firstGot = false
-    let hasCache = !!this.cache
 
     if (hasCache) {
       buffer = concatTypeArray(Uint8Array, [this.cache, buffer])
@@ -95,27 +128,38 @@ export default class Mp32RawFilter extends AVBSFilter {
 
     while (i < buffer.length) {
 
-      const syncWord = (buffer[i] << 4) | ((buffer[i + 1] >> 4) & 0x0e)
-
-      if (syncWord !== 0xFFE) {
-        let j = i + 1
-        for (; j < buffer.length - 1; j++) {
-          const syncWord = (buffer[j] << 4) | ((buffer[j + 1] >> 4) & 0x0e)
-          if (syncWord === 0xFFE) {
-            i = j
-            break
-          }
-        }
-        if (j < buffer.length - 1) {
-          continue
-        }
-        logger.error(`found syncWord not 0xFFE, got: 0x${syncWord.toString(16)}`)
-        return errorType.DATA_INVALID
+      // the header is cut, wait for the rest of it
+      if (i > buffer.length - MP3_HEADER_SIZE) {
+        this.cache = buffer.subarray(i)
+        this.lastDts = lastDts
+        return 0
       }
 
-      const ver = (buffer[1] >>> 3) & 0x03
-      // const bitrateIndex = (buffer[2] & 0xF0) >>> 4
-      const samplingFreqIndex = (buffer[2] & 0x0C) >>> 2
+      let frameLength = this.parseFrameLength(buffer, i)
+
+      // a sync word is only 11 bits: one found by searching is a frame when another follows it
+      if (frameLength && this.searching) {
+        if (i + frameLength > buffer.length - MP3_HEADER_SIZE) {
+          this.cache = buffer.subarray(i)
+          this.lastDts = lastDts
+          return 0
+        }
+        if (this.parseFrameLength(buffer, i + frameLength)) {
+          // back to the header of this frame
+          this.parseFrameLength(buffer, i)
+        }
+        else {
+          frameLength = 0
+        }
+      }
+
+      if (!frameLength) {
+        this.searching = true
+        i++
+        continue
+      }
+
+      this.searching = false
 
       const item = {
         dts: lastDts,
@@ -125,22 +169,18 @@ export default class Mp32RawFilter extends AVBSFilter {
         pos: avpacket.pos
       }
 
-      const sampleRate = mp3.getSampleRateByVersionIndex(ver, samplingFreqIndex)
-
-      frameHeader.parse(this.frameHeader, (buffer[i] << 24) | (buffer[i + 1] << 16) | (buffer[i + 2] << 8) | buffer[i + 3])
-
-      let frameLength = frameHeader.getFrameLength(this.frameHeader, sampleRate)
-
       item.buffer = buffer.subarray(i, i + frameLength)
 
       if (i + frameLength > buffer.length) {
         this.cache = buffer.subarray(i)
         this.lastDts = lastDts
-        break
+        return 0
       }
 
       const duration = avRescaleQ(
-        static_cast<int64>(frameLength / sampleRate * AV_TIME_BASE),
+        static_cast<int64>(mp3.getFrameSizeByVersionLayer(this.frameHeader.version, this.frameHeader.layer)
+          / mp3.getSampleRateByVersionIndex(this.frameHeader.version, this.frameHeader.samplingFrequency)
+          * AV_TIME_BASE),
         AV_TIME_BASE_Q,
         this.inTimeBase
       )
@@ -157,7 +197,6 @@ export default class Mp32RawFilter extends AVBSFilter {
         lastDts = avpacket.dts || avpacket.pts
       }
     }
-    this.lastDts = 0n
 
     return 0
   }
@@ -187,6 +226,7 @@ export default class Mp32RawFilter extends AVBSFilter {
   public reset(): number {
     this.cache = null
     this.lastDts = 0n
+    this.searching = false
     this.caches.length = 0
     return 0
   }

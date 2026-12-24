@@ -61,7 +61,8 @@ import {
   AVCodecParameterFlags,
   nalu as naluUtil,
   destroyAVPacket,
-  createAVPacket
+  createAVPacket,
+  unrefAVPacket
 } from '@libmedia/avutil'
 
 import {
@@ -513,6 +514,14 @@ export default class IAviFormat extends IFormat {
                   logger.debug(`overriding invalid dshow_block_align of ${streamContext.dshowBlockAlign}`)
                   streamContext.dshowBlockAlign = 0
                 }
+                // FFmpeg writes there the size of a PCM sample for DTS
+                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS
+                  && streamContext.dshowBlockAlign
+                  && streamContext.dshowBlockAlign <= stream.codecpar.chLayout.nbChannels * 2
+                ) {
+                  logger.debug(`overriding invalid dshow_block_align of ${streamContext.dshowBlockAlign}`)
+                  streamContext.dshowBlockAlign = 0
+                }
                 if (stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_AAC && streamContext.dshowBlockAlign == 1024 && streamContext.dwSampleSize == 1024
                   || stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_AAC && streamContext.dshowBlockAlign == 4096 && streamContext.dwSampleSize == 4096
                   || stream.codecpar.codecId == AVCodecID.AV_CODEC_ID_MP3 && streamContext.dshowBlockAlign == 1152 && streamContext.dwSampleSize == 1152
@@ -520,7 +529,9 @@ export default class IAviFormat extends IFormat {
                   logger.debug('overriding sample_size')
                   streamContext.dwSampleSize = 0
                 }
-                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3) {
+                if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP3
+                  || stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_MP2
+                ) {
                   streamContext.filter = new Mp32RawFilter()
                 }
                 else if (stream.codecpar.codecId === AVCodecID.AV_CODEC_ID_DTS) {
@@ -587,9 +598,11 @@ export default class IAviFormat extends IFormat {
               formatContext.streams.forEach((stream) => {
                 const streamContext = stream.privData as AVIStreamContext
                 currentDts[stream.index] = streamContext.currentDts
+                streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
               })
               const ret = await this.readOdmlIndex(formatContext)
-              await formatContext.ioReader.seek(now)
+              // do not fill the buffer: there is nothing left to read when the end was reached
+              await formatContext.ioReader.seek(now, false, false)
               if (ret < 0) {
                 return ret
               }
@@ -828,7 +841,7 @@ export default class IAviFormat extends IFormat {
     let dataOffset = 0n
     let anyKey = false
 
-    let nbIndexEntries = size / 16
+    let nbIndexEntries = size >>> 4
 
     if (nbIndexEntries <= 0) {
       return errorType.DATA_INVALID
@@ -907,36 +920,38 @@ export default class IAviFormat extends IFormat {
   }
 
   private async loadIndex(formatContext: AVIFormatContext) {
+    if (this.context.moviEnd >= this.context.fileSize) {
+      return
+    }
+
     let pos = formatContext.ioReader.getPos()
 
     const currentDts: Record<int32, int64> = {}
     formatContext.streams.forEach((stream) => {
       const streamContext = stream.privData as AVIStreamContext
       currentDts[stream.index] = streamContext.currentDts
+      // the index counts from the start of the stream, whatever has been played when it is loaded
+      streamContext.currentDts = static_cast<int64>(streamContext.dwStart as int32)
     })
 
-    if (this.context.moviEnd >= this.context.fileSize) {
-      return
-    }
+    // a file cut short ends before its index, or in the middle of it, whatever size its header tells
+    const end = this.context.ioFileSize > 0n ? this.context.ioFileSize : this.context.fileSize
+    let next = this.context.moviEnd
 
-    await formatContext.ioReader.seek(this.context.moviEnd)
-
-    while (true) {
+    while (next + 8n <= end) {
+      await formatContext.ioReader.seek(next)
       const tag = await formatContext.ioReader.readString(4)
       const size = await formatContext.ioReader.readUint32()
-      let next = formatContext.ioReader.getPos()
-      if (next < 0 || next > INT64_MAX - static_cast<int64>(size + (size & 1))) {
+      next = formatContext.ioReader.getPos()
+      if (tag === 'idx1') {
+        const left = end - next
+        await this.readIdx1(formatContext, left < static_cast<int64>(size) ? static_cast<int32>(left) : size)
         break
       }
       next += static_cast<int64>(size + (size & 1))
-      if (tag === 'idx1') {
-        await this.readIdx1(formatContext, size)
-        break
-      }
-      await formatContext.ioReader.seek(next)
     }
 
-    await formatContext.ioReader.seek(pos)
+    await formatContext.ioReader.seek(pos, false, false)
 
     this.context.indexLoaded = true
     formatContext.streams.forEach((stream) => {
@@ -1039,7 +1054,7 @@ export default class IAviFormat extends IFormat {
     }
   }
 
-  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+  private async readChunk(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
 
     if (this.context.currentIndex < 0) {
       if (this.context.nonInterleaved && formatContext.streams.length > 1) {
@@ -1155,20 +1170,35 @@ export default class IAviFormat extends IFormat {
       this.context.currentIndex = -1
       this.context.packetSize = 0
     }
-    if (streamContext.filter) {
-      let ret = 0
-      ret = streamContext.filter.sendAVPacket(avpacket)
 
-      if (ret < 0) {
-        logger.error('send avpacket to bsf failed')
-        return errorType.DATA_INVALID
+    return 0
+  }
+
+  public async readAVPacket(formatContext: AVIFormatContext, avpacket: pointer<AVPacket>): Promise<number> {
+    while (true) {
+      let ret = await this.readChunk(formatContext, avpacket)
+
+      if (ret !== 0) {
+        return ret
       }
 
-      ret = streamContext.filter.receiveAVPacket(avpacket)
+      const stream = formatContext.getStreamByIndex(avpacket.streamIndex)
+      const filter = (stream.privData as AVIStreamContext).filter
 
-      if (ret < 0) {
-        logger.error('receive avpacket from bsf failed')
-        return errorType.DATA_INVALID
+      if (!filter) {
+        return 0
+      }
+
+      // a chunk may cut a frame anywhere, and a seek may land in the middle of one: what has no frame header is dropped
+      if (filter.sendAVPacket(avpacket) < 0) {
+        logger.debug(`drop the data without frame header, stream: ${stream.index}, pos: ${avpacket.pos}`)
+      }
+
+      unrefAVPacket(avpacket)
+
+      // no frame ends in this chunk, read the next one
+      if (filter.receiveAVPacket(avpacket) < 0) {
+        continue
       }
 
       avpacket.timeBase.den = stream.timeBase.den
@@ -1177,7 +1207,7 @@ export default class IAviFormat extends IFormat {
 
       while (true) {
         const avpacket = this.cacheAVPacket || createAVPacket()
-        ret = streamContext.filter.receiveAVPacket(avpacket)
+        ret = filter.receiveAVPacket(avpacket)
         if (ret === 0) {
           avpacket.timeBase.den = stream.timeBase.den
           avpacket.timeBase.num = stream.timeBase.num
@@ -1190,9 +1220,9 @@ export default class IAviFormat extends IFormat {
           break
         }
       }
-    }
 
-    return 0
+      return 0
+    }
   }
 
   private async syncChunk(formatContext: AVIFormatContext) {
@@ -1292,6 +1322,28 @@ export default class IAviFormat extends IFormat {
     return 0
   }
 
+  /**
+   * the sample at timestamp, for a video the keyframe at or before it
+   */
+  private getSampleIndex(stream: AVStream, timestamp: int64) {
+    const streamContext = stream.privData as AVIStreamContext
+    const samples = streamContext.samples
+
+    // the dts of the samples are in bytes when dwSampleSize is set
+    timestamp *= static_cast<int64>(Math.max(streamContext.dwSampleSize, 1) as int32)
+
+    // the first sample after timestamp
+    const next = array.binarySearch(samples, (sample) => sample.dts > timestamp ? -1 : 1)
+    let index = Math.max((next < 0 ? samples.length : next) - 1, 0)
+
+    if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
+      while (index > 0 && !samples[index].key) {
+        index--
+      }
+    }
+    return index
+  }
+
   public async seek(formatContext: AVIFormatContext, stream: AVStream, timestamp: int64, flags: int32): Promise<int64> {
 
     const now = formatContext.ioReader.getPos()
@@ -1323,80 +1375,44 @@ export default class IAviFormat extends IFormat {
       return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
     }
 
-    let pos = NOPTS_VALUE_BIGINT
+    let index = this.getSampleIndex(stream, timestamp)
+    let pos = streamContext.samples[index].pos
 
-    let index = array.binarySearch(streamContext.samples, (item) => {
-      if (item.dts > timestamp) {
-        return -1
+    // the other streams go to the time of the keyframe
+    timestamp = streamContext.samples[index].dts / static_cast<int64>(Math.max(streamContext.dwSampleSize, 1) as int32)
+
+    streamContext.currentSample = index
+
+    array.each(formatContext.streams, (st) => {
+      const stContext = st.privData as AVIStreamContext
+      if (st !== stream && stContext.samples?.length) {
+        stContext.currentSample = this.getSampleIndex(st, avRescaleQ(timestamp, stream.timeBase, st.timeBase))
+        pos = bigint.min(pos, stContext.samples[stContext.currentSample].pos)
       }
-      else if (item.dts === timestamp) {
-        return 0
-      }
-      return 1
     })
 
-    if (index > -1 && stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
-      let i = index
-      for (; i >= 0; i--) {
-        if (streamContext.samples[i].key) {
-          index = i
-          break
+    array.each(formatContext.streams, (st) => {
+      const stContext = st.privData as AVIStreamContext
+      if (stContext.samples?.length) {
+        // the file is read on from pos: each stream counts its dts from its first sample after it
+        while (!this.context.nonInterleaved
+          && stContext.currentSample > 0
+          && stContext.samples[stContext.currentSample - 1].pos >= pos
+        ) {
+          stContext.currentSample--
         }
+        stContext.currentDts = stContext.samples[stContext.currentSample].dts
+        stContext.sampleEnd = false
       }
-      if (i < 0) {
-        index = -1
+      if (stContext.filter) {
+        stContext.filter.reset()
       }
-    }
+    })
 
-    if (index > -1) {
-      streamContext.currentDts = streamContext.samples[index].dts
-      streamContext.sampleEnd = false
-      streamContext.currentSample = index
-      pos = streamContext.samples[index].pos
-      array.each(formatContext.streams, (st) => {
-        if (st !== stream) {
-          const stContext = st.privData as AVIStreamContext
-          let timestamp = avRescaleQ(streamContext.currentDts, stream.timeBase, st.timeBase)
+    await formatContext.ioReader.seek(pos)
+    this.context.currentIndex = -1
 
-          let index = array.binarySearch(stContext.samples, (sample) => {
-            if (sample.dts > timestamp) {
-              return -1
-            }
-            else if (sample.dts === timestamp) {
-              return 0
-            }
-            return 1
-          })
-
-          if (index > -1 && st.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_VIDEO) {
-            let i = index
-            for (; i >= 0; i--) {
-              if (stContext.samples[i].key) {
-                index = i
-                break
-              }
-            }
-            if (i < 0) {
-              index = -1
-            }
-          }
-
-          if (index >= 0) {
-            pos = bigint.min(pos, stContext.samples[index].pos)
-            stContext.currentDts = stContext.samples[index].dts
-            stContext.currentSample = index
-            stContext.sampleEnd = false
-          }
-        }
-      })
-
-      if (pos !== NOPTS_VALUE_BIGINT) {
-        await formatContext.ioReader.seek(pos)
-        this.context.currentIndex = -1
-      }
-      return now
-    }
-    return static_cast<int64>(errorType.OPERATE_NOT_SUPPORT)
+    return now
   }
 
   public getAnalyzeStreamsCount(): number {

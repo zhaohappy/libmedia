@@ -79,10 +79,10 @@ export default class Dts2RawFilter extends AVBSFilter {
   public sendAVPacket(avpacket: pointer<AVPacket>): number {
     let i = 0
 
-    let lastDts = this.lastDts || (avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts)
     let buffer: Uint8Array<ArrayBufferLike> = mapUint8Array(avpacket.data, reinterpret_cast<size>(avpacket.size)).slice()
     let firstGot = false
     let hasCache = !!this.cache
+    let lastDts = hasCache ? this.lastDts : (avpacket.dts !== NOPTS_VALUE_BIGINT ? avpacket.dts : avpacket.pts)
 
     if (hasCache) {
       buffer = concatTypeArray(Uint8Array, [this.cache, buffer])
@@ -91,7 +91,8 @@ export default class Dts2RawFilter extends AVBSFilter {
 
     while (i < buffer.length) {
 
-      if (i > buffer.length - 6) {
+      // parseHeader reads 75 bits
+      if (i > buffer.length - 10) {
         this.cache = buffer.subarray(i)
         this.lastDts = lastDts
         return 0
