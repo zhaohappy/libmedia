@@ -97,6 +97,11 @@ export default class Resampler {
   }
 
   public resample(input: pointer<pointer<uint8>>, output: pointer<AVPCMBuffer>, numberOfFrames: int32) {
+    // resample_process 只在容量不够时重新分配，而缓冲区可能是按其他格式或声道数分配的（交错格式只有一个数据指针）
+    // 容量置为 0 使其重新分配
+    if (output.format !== this.outputParameters!.format || output.channels !== this.outputParameters!.channels) {
+      output.maxnbSamples = 0
+    }
     return this.resampler.invoke<int32>('resample_process', input, output, numberOfFrames)
   }
 
