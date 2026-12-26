@@ -668,6 +668,7 @@ export default class IMpegtsFormat extends IFormat {
     let pos: int64 = NOPTS_VALUE_BIGINT
 
     const analyzeCount = 5
+    let count = 0
 
     while (true) {
       try {
@@ -686,7 +687,7 @@ export default class IMpegtsFormat extends IFormat {
           else {
             pos = formatContext.ioReader.getPos() - 1n
           }
-          let count = 0
+          count = 1
           let now = formatContext.ioReader.getPos()
           while (count <= analyzeCount) {
             await formatContext.ioReader.skip(this.context.tsPacketSize - 1)
@@ -717,7 +718,9 @@ export default class IMpegtsFormat extends IFormat {
         }
       }
       catch (error) {
-        pos = NOPTS_VALUE_BIGINT
+        if (formatContext.ioReader.error !== IOError.END || count === 0) {
+          pos = NOPTS_VALUE_BIGINT
+        }
         break
       }
     }
