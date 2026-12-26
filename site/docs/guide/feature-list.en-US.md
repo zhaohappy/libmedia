@@ -54,6 +54,7 @@ libmedia can complete the following functions:
 | srt      | ✅       | ❌        |
 | ass      | ✅       | ❌        |
 | ssa      | ✅       | ❌        |
+| pgs sup  | ✅       | ❌        |
 | ttml     | ✅       | ❌        |
 | avif     | ✅       | ❌        |
 | heif     | ✅       | ❌        |
