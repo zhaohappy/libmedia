@@ -707,7 +707,10 @@ async function packetNeedRead(formatContext: AVIFormatContext, avpacket: pointer
           addSample(stream, avpacket)
         }
       }
-      else if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_AUDIO) {
+      else if (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_AUDIO
+        || (stream.codecpar.codecType === AVMediaType.AVMEDIA_TYPE_SUBTITLE
+          && (avpacket.flags & AVPacketFlags.AV_PKT_FLAG_KEY))
+      ) {
         const index = array.binarySearch(stream.sampleIndexes, (sample) => {
           if (sample.pts < avpacket.pts) {
             return 1
