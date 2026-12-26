@@ -178,7 +178,7 @@ export default class PgsDecoder extends Decoder {
       return ret
     }
     if (!this.currentDisplaySet?.presentationComposition) {
-      return errorType.DATA_INVALID
+      return 0
     }
     if (this.currentDisplaySet.presentationComposition.compositionState === PGSCompositionState.EPOCH_START) {
       this.manager.resetEpoch()
