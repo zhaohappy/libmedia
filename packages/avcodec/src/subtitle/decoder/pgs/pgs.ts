@@ -131,9 +131,9 @@ export class PGSCompositionObject {
 }
 
 export enum PGSCompositionState {
-  NORMAL,
-  ACQUISITION_POINT,
-  EPOCH_START
+  NORMAL = 0,
+  ACQUISITION_POINT = 0x40,
+  EPOCH_START = 0x80
 }
 
 export class PGSPresentationCompositionSegment implements PGSSegment {
