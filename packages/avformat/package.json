@@ -160,6 +160,12 @@
       "default": "./dist/esm/formats/IWebVttFormat.js",
       "types": "./dist/esm/formats/IWebVttFormat.d.ts"
     },
+    "./IPgsSupFormat": {
+      "import": "./dist/esm/formats/IPgsSupFormat.js",
+      "require": "./dist/cjs/formats/IPgsSupFormat.cjs",
+      "default": "./dist/esm/formats/IPgsSupFormat.js",
+      "types": "./dist/esm/formats/IPgsSupFormat.d.ts"
+    },
     "./OFlvFormat": {
       "import": "./dist/esm/formats/OFlvFormat.js",
       "require": "./dist/cjs/formats/OFlvFormat.cjs",

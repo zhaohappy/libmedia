@@ -67,6 +67,9 @@ export default async function analyzeAVFormat(ioReader: IOReader, defaultFormat:
   else if (/^WEBVTT/.test(magic)) {
     return AVFormat.WEBVTT
   }
+  else if (/^PG/.test(magic)) {
+    return AVFormat.PGSSUP
+  }
   // 私有的 magic
   else if (/^LIMA/.test(magic)) {
     await ioReader.skip(4)

@@ -56,6 +56,7 @@
       "@libmedia/avformat/ISubRipFormat": ["./packages/avformat/src/formats/ISubRipFormat"],
       "@libmedia/avformat/IAssFormat": ["./packages/avformat/src/formats/IAssFormat"],
       "@libmedia/avformat/ITtmlFormat": ["./packages/avformat/src/formats/ITtmlFormat"],
+      "@libmedia/avformat/IPgsSupFormat": ["./packages/avformat/src/formats/IPgsSupFormat"],
       "@libmedia/avformat/IH264Format": ["./packages/avformat/src/formats/IH264Format"],
       "@libmedia/avformat/IHevcFormat": ["./packages/avformat/src/formats/IHevcFormat"],
       "@libmedia/avformat/IVvcFormat": ["./packages/avformat/src/formats/IVvcFormat"],
@@ -166,6 +167,8 @@
       "ENABLE_DEMUXER_ASS": true,
       // 开启支持 ttml 解封装格式
       "ENABLE_DEMUXER_TTML": true,
+      // 开启支持 pgs sup 解封装格式
+      "ENABLE_DEMUXER_PGSSUP": true,
       // 开启支持 h264 解封装格式
       "ENABLE_DEMUXER_H264": true,
       // 开启支持 hevc 解封装格式

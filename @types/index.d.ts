@@ -63,6 +63,8 @@ declare const ENABLE_DEMUXER_ASS: boolean
 
 declare const ENABLE_DEMUXER_TTML: boolean
 
+declare const ENABLE_DEMUXER_PGSSUP: boolean
+
 declare const ENABLE_DEMUXER_H264: boolean
 
 declare const ENABLE_DEMUXER_HEVC: boolean

@@ -62,7 +62,8 @@ export const enum AVFormat {
   WEBVTT,
   SUBRIP,
   ASS,
-  TTML
+  TTML,
+  PGSSUP
 }
 
 export const enum IOType {
