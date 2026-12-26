@@ -53,6 +53,7 @@ libmedia 可以完成以下功能:
 | srt      | ✅       | ❌        |
 | ass      | ✅       | ❌        |
 | ssa      | ✅       | ❌        |
+| pgs sup  | ✅       | ❌        |
 | ttml     | ✅       | ❌        |
 | avif     | ✅       | ❌        |
 | heif     | ✅       | ❌        |

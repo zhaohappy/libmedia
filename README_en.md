@@ -78,6 +78,7 @@ Check out the [build configuration examples](https://github.com/zhaohappy/libmed
 | srt      | ✅       | ❌        |
 | ass      | ✅       | ❌        |
 | ssa      | ✅       | ❌        |
+| pgs sup  | ✅       | ❌        |
 | ttml     | ✅       | ❌        |
 | avif     | ✅       | ❌        |
 | heif     | ✅       | ❌        |
