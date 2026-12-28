@@ -9,8 +9,9 @@
   },
   "include": [".dumirc.ts", "docs/**/*", "../packages/**/*.ts"],
   "exclude": [
-    "*.test.ts",
-    "__test__",
+    "**/__test__",
+    "**/cheap/transformer",
+    "**/*.test.ts",
     "/node_modules/**",
     "/dist/",
     "*.d.ts",
