@@ -27,10 +27,6 @@ test('wasm h264 decode', async () => {
   await demux.open(iformatContext)
   await demux.analyzeStreams(iformatContext)
 
-  let ret = await demux.readAVPacket(iformatContext, avpacket)
-
-  expect(ret).toBe(0)
-
   let stop = false
 
   const videoStream = iformatContext.getStreamByMediaType(AVMediaType.AVMEDIA_TYPE_VIDEO)
@@ -47,7 +43,9 @@ test('wasm h264 decode', async () => {
     }
   })
 
-  await decoder.open(addressof(videoStream.codecpar))
+  let ret = await decoder.open(addressof(videoStream.codecpar))
+
+  expect(ret).toBe(0)
 
   while (1) {
 
@@ -87,10 +85,6 @@ test('wasm aac decode', async () => {
   await demux.open(iformatContext)
   await demux.analyzeStreams(iformatContext)
 
-  let ret = await demux.readAVPacket(iformatContext, avpacket)
-
-  expect(ret).toBe(0)
-
   let stop = false
 
   const audioStream = iformatContext.getStreamByMediaType(AVMediaType.AVMEDIA_TYPE_AUDIO)
@@ -107,7 +101,9 @@ test('wasm aac decode', async () => {
     }
   })
 
-  await decoder.open(addressof(audioStream.codecpar))
+  let ret = await decoder.open(addressof(audioStream.codecpar))
+
+  expect(ret).toBe(0)
 
   while (1) {
 
