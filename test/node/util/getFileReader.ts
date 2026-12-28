@@ -1,5 +1,5 @@
 import { IOFlags } from '@libmedia/avutil'
-import { IOReader } from '@libmedia/common/io'
+import { IOError, IOReader } from '@libmedia/common/io'
 import fs from 'node:fs/promises'
 
 export default async function getFileReader(filePath: string) {
@@ -10,6 +10,9 @@ export default async function getFileReader(filePath: string) {
   const file = await fs.open(filePath, 'r')
 
   ioReader.onFlush = async (buffer) => {
+    if (filePos >= stat.size) {
+      return IOError.END
+    }
     const { bytesRead } = await file.read(
       buffer,
       0,

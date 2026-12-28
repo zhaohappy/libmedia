@@ -11,7 +11,7 @@ export function preCompile(nodeEnv: boolean) {
     transform(code: string, id: string) {
       const file = id.split('?')[0]
 
-      if (!/[WebAssemblyRunner|getRandomValues|thread|heap]\.ts$/.test(file)) {
+      if (!/[WebAssemblyRunner|getRandomValues|thread|heap|runThread]\.ts$/.test(file)) {
         return null
       }
 
