@@ -76,6 +76,7 @@
     "terser": "^5.36.0",
     "ts-loader": "^9.4.4",
     "tsconfig-paths-webpack-plugin": "^4.2.0",
+    "tslib": "^2.9.1",
     "tsx": "^4.20.6",
     "typedoc": "^0.28.14",
     "typedoc-plugin-rename-defaults": "^0.7.3",

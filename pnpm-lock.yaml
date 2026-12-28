@@ -38,7 +38,7 @@ importers:
         version: 7.28.4
       '@rollup/plugin-typescript':
         specifier: ^12.4.0
-        version: 12.4.0(rollup@4.53.2)(tslib@2.8.1)(typescript@5.9.3)
+        version: 12.4.0(rollup@4.53.2)(tslib@2.9.1)(typescript@5.9.3)
       '@types/loader-utils':
         specifier: ^2.0.6
         version: 2.0.6
@@ -147,6 +147,9 @@ importers:
       tsconfig-paths-webpack-plugin:
         specifier: ^4.2.0
         version: 4.2.0
+      tslib:
+        specifier: ^2.9.1
+        version: 2.9.1
       tsx:
         specifier: ^4.20.6
         version: 4.20.6
@@ -4807,6 +4810,9 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
+  tslib@2.9.1:
+    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
   tsx@4.20.6:
     resolution: {integrity: sha512-ytQKuwgmrrkDTFP4LjR0ToE2nqgy886GpvRSpU0JAnrdBYppuY5rLkRUYPU1yCryb24SsKBTL/hlDQAEFVwtZg==}
     engines: {node: '>=18.0.0'}
@@ -6552,14 +6558,14 @@ snapshots:
       rollup: 4.53.2
       tslib: 2.8.1
 
-  '@rollup/plugin-typescript@12.4.0(rollup@4.53.2)(tslib@2.8.1)(typescript@5.9.3)':
+  '@rollup/plugin-typescript@12.4.0(rollup@4.53.2)(tslib@2.9.1)(typescript@5.9.3)':
     dependencies:
       '@rollup/pluginutils': 5.6.1(rollup@4.53.2)
       resolve: 1.22.11
       typescript: 5.9.3
     optionalDependencies:
       rollup: 4.53.2
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@rollup/pluginutils@5.3.0(rollup@4.53.2)':
     dependencies:
@@ -10257,6 +10263,8 @@ snapshots:
 
   tslib@2.8.1:
     optional: true
+
+  tslib@2.9.1: {}
 
   tsx@4.20.6:
     dependencies:
