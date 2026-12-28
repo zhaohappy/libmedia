@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": false,
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "mapRoot": "./"
+  },
+  "include": [
+    "packages/**/*.ts",
+    "test/browser/**/*.ts",
+    "@types/index.d.ts"
+  ]
+}

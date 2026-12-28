@@ -4,6 +4,27 @@
   // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
   "configurations": [
-    
+    {
+      "name": "Vitest: Debug Test",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vitest",
+        "run",
+        "--config",
+        "vitest.node.config.mts",
+        "--inspect-brk",
+        "${relativeFile}"
+      ],
+      "env": {
+        "GENERATE_SOURCEMAP": "true"
+      },
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    }
   ]
 }

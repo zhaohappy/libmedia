@@ -40,6 +40,25 @@ npm run server
 
 ```
 
+## 运行测试用例
+
+node 测试用例可在 vscode 中单文件调试。
+
+
+```shell
+# 运行所有测试用例
+npm run test
+
+# 运行 node 测试用例
+npm run test-node
+
+# 运行 browser 测试用例
+npm run test-browser
+
+# browser 测试在浏览器中调试
+npm run test-browser-debug
+```
+
 ## 代码规范
 
 本项目使用 eslint 进行代码规范检查，请务必在提交前执行 eslint 检查更改是否符合代码规范。

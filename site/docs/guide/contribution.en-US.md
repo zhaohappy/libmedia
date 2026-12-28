@@ -40,6 +40,24 @@ npm run server
 
 ```
 
+## Test
+
+Node.js test cases can be debugged individually in VS Code.
+
+```shell
+# Run all test cases
+npm run test
+
+# Run Node.js test cases
+npm run test-node
+
+# Run browser test cases
+npm run test-browser
+
+# Debug browser tests in the browser
+npm run test-browser-debug
+```
+
 ## Coding Style
 
 This project uses eslint for code style checking. Please be sure to run eslint to check whether the changes comply with the code style before submitting.

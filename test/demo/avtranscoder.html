@@ -151,7 +151,7 @@
   <script>
     window.CHEAP_DISABLE_THREAD = false
   </script>
-  <script src="../dist/avtranscoder/avtranscoder.js"></script>
+  <script src="../../../dist/avtranscoder/avtranscoder.js"></script>
   <script src="./vue.js" crossorigin></script>
   <script src="./element-ui.js" crossorigin></script>
   <script>
@@ -357,109 +357,109 @@
                 case 'decoder': {
 
                   if (codecId >= 65536 && codecId <= 65572) {
-                    return '../dist/decode/pcm' + defaultVersion
+                    return '../../dist/decode/pcm' + defaultVersion
                   }
 
                   switch (codecId) {
                     // mpeg1/2
                     case 2:
-                      return `../dist/decode/mpeg2video` + defaultVersion
+                      return `../../dist/decode/mpeg2video` + defaultVersion
                     // H264
                     case 27:
-                      return '../dist/decode/h264' + defaultVersion
+                      return '../../dist/decode/h264' + defaultVersion
                     // theora
                     case 30:
-                      return '../dist/decode/theora' + defaultVersion
+                      return '../../dist/decode/theora' + defaultVersion
                     // AAC
                     case 86018:
-                      return '../dist/decode/aac' + defaultVersion
+                      return '../../dist/decode/aac' + defaultVersion
                     // ac3
                     case 86019:
-                      return '../dist/decode/ac3' + defaultVersion
+                      return '../../dist/decode/ac3' + defaultVersion
                     // eac3
                     case 86056:
-                      return '../dist/decode/eac3' + defaultVersion
+                      return '../../dist/decode/eac3' + defaultVersion
                     // dts
                     case 86020:
-                      return '../dist/decode/dca' + defaultVersion
+                      return '../../dist/decode/dca' + defaultVersion
                     // MP3
                     case 86017:
-                      return '../dist/decode/mp3' + defaultVersion
+                      return '../../dist/decode/mp3' + defaultVersion
                     // HEVC
                     case 173:
-                      return '../dist/decode/hevc' + defaultVersion
+                      return '../../dist/decode/hevc' + defaultVersion
                     // VVC
                     case 196:
-                      return '../dist/decode/vvc' + defaultVersion
+                      return '../../dist/decode/vvc' + defaultVersion
                     // Mpeg4
                     case 12:
-                      return '../dist/decode/mpeg4' + defaultVersion
+                      return '../../dist/decode/mpeg4' + defaultVersion
                     // AV1
                     case 225:
-                      return '../dist/decode/av1' + defaultVersion
+                      return '../../dist/decode/av1' + defaultVersion
                     // Speex
                     case 86051:
-                      return '../dist/decode/speex' + defaultVersion
+                      return '../../dist/decode/speex' + defaultVersion
                     // Opus
                     case 86076:
-                      return '../dist/decode/opus' + defaultVersion
+                      return '../../dist/decode/opus' + defaultVersion
                     // flac
                     case 86028:
-                      return '../dist/decode/flac' + defaultVersion
+                      return '../../dist/decode/flac' + defaultVersion
                     // vorbis
                     case 86021:
-                      return '../dist/decode/vorbis' + defaultVersion
+                      return '../../dist/decode/vorbis' + defaultVersion
                     // vp8
                     case 139:
-                      return '../dist/decode/vp8' + defaultVersion
+                      return '../../dist/decode/vp8' + defaultVersion
                     // vp9
                     case 167:
-                      return '../dist/decode/vp9' + defaultVersion
+                      return '../../dist/decode/vp9' + defaultVersion
                     case 86022 /* AVCodecID.AV_CODEC_ID_DVAUDIO */:
-                      return '../dist/decode/dvaudio' + defaultVersion;
+                      return '../../dist/decode/dvaudio' + defaultVersion;
                     case 24 /* AVCodecID.AV_CODEC_ID_DVVIDEO */:
-                      return '../dist/decode/dvvideo' + defaultVersion;
+                      return '../../dist/decode/dvvideo' + defaultVersion;
                     case 3 /* AVCodecID.AV_CODEC_ID_H261 */:
-                      return '../dist/decode/h261' + defaultVersion;
+                      return '../../dist/decode/h261' + defaultVersion;
                     case 4 /* AVCodecID.AV_CODEC_ID_H263 */:
                     case 20 /* AVCodecID.AV_CODEC_ID_H263I */:
                     case 19 /* AVCodecID.AV_CODEC_ID_H263P */:
-                      return '../dist/decode/h263' + defaultVersion;
+                      return '../../dist/decode/h263' + defaultVersion;
                     case 14 /* AVCodecID.AV_CODEC_ID_MSMPEG4V1 */:
                     case 15 /* AVCodecID.AV_CODEC_ID_MSMPEG4V2 */:
                     case 16 /* AVCodecID.AV_CODEC_ID_MSMPEG4V3 */:
-                      return '../dist/decode/msmpeg4' + defaultVersion;
+                      return '../../dist/decode/msmpeg4' + defaultVersion;
                     case 5 /* AVCodecID.AV_CODEC_ID_RV10 */:
                     case 6 /* AVCodecID.AV_CODEC_ID_RV20 */:
                     case 68 /* AVCodecID.AV_CODEC_ID_RV30 */:
                     case 69 /* AVCodecID.AV_CODEC_ID_RV40 */:
-                      return '../dist/decode/msmpeg4' + defaultVersion;
+                      return '../../dist/decode/msmpeg4' + defaultVersion;
                     case 86036 /* AVCodecID.AV_CODEC_ID_COOK */:
                     case 86057 /* AVCodecID.AV_CODEC_ID_SIPR */:
                     case 86073 /* AVCodecID.AV_CODEC_ID_RALF */:
-                      return '../dist/decode/ra' + defaultVersion;
+                      return '../../dist/decode/ra' + defaultVersion;
                     case 86023 /* AVCodecID.AV_CODEC_ID_WMAV1 */:
                     case 86024 /* AVCodecID.AV_CODEC_ID_WMAV2 */:
                     case 86052 /* AVCodecID.AV_CODEC_ID_WMAVOICE */:
                     case 86054 /* AVCodecID.AV_CODEC_ID_WMALOSSLESS */:
                     case 86053 /* AVCodecID.AV_CODEC_ID_WMAPRO */:
-                      return '../dist/decode/wma' + defaultVersion;
+                      return '../../dist/decode/wma' + defaultVersion;
                     case 17 /* AVCodecID.AV_CODEC_ID_WMV1 */:
                     case 18 /* AVCodecID.AV_CODEC_ID_WMV2 */:
                     case 71 /* AVCodecID.AV_CODEC_ID_WMV3 */:
-                      return '../dist/decode/wmv' + defaultVersion;
+                      return '../../dist/decode/wmv' + defaultVersion;
                     case 7 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/mjpeg' + defaultVersion;
+                      return '../../dist/decode/mjpeg' + defaultVersion;
                     case 61 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/png' + defaultVersion;
+                      return '../../dist/decode/png' + defaultVersion;
                     case 171 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/webp' + defaultVersion;
+                      return '../../dist/decode/webp' + defaultVersion;
                     case 97 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/gif' + defaultVersion;
+                      return '../../dist/decode/gif' + defaultVersion;
                     case 96 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/tiff' + defaultVersion;
+                      return '../../dist/decode/tiff' + defaultVersion;
                     case 78 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return '../dist/decode/bmp' + defaultVersion;
+                      return '../../dist/decode/bmp' + defaultVersion;
                     default:
                       return null
                   }
@@ -468,72 +468,72 @@
                 case 'encoder': {
 
                   if (codecId >= 65536 && codecId <= 65572) {
-                    return '../dist/encode/pcm' + defaultVersion
+                    return '../../dist/encode/pcm' + defaultVersion
                   }
 
                   switch (codecId) {
                     // H264
                     case 27:
-                      return '../dist/encode/x264' + defaultVersion
+                      return '../../dist/encode/x264' + defaultVersion
                     // theora
                     case 30:
-                      return '../dist/encode/theora' + defaultVersion
+                      return '../../dist/encode/theora' + defaultVersion
                     // AAC
                     case 86018:
-                      return '../dist/encode/aac' + defaultVersion
+                      return '../../dist/encode/aac' + defaultVersion
                     // ac3
                     case 86019:
-                      return '../dist/encode/ac3' + defaultVersion
+                      return '../../dist/encode/ac3' + defaultVersion
                     // eac3
                     case 86056:
-                      return '../dist/encode/eac3' + defaultVersion
+                      return '../../dist/encode/eac3' + defaultVersion
                     // dts
                     case 86020:
-                      return '../dist/encode/dca' + defaultVersion
+                      return '../../dist/encode/dca' + defaultVersion
                       // MP3
                     case 86017:
-                      return '../dist/encode/mp3lame' + defaultVersion
+                      return '../../dist/encode/mp3lame' + defaultVersion
                     // HEVC
                     case 173:
-                      return '../dist/encode/x265' + defaultVersion
+                      return '../../dist/encode/x265' + defaultVersion
                     // // VVC
                     // case 196:
-                    //   return '../dist/encode/vvc' + defaultVersion
+                    //   return '../../dist/encode/vvc' + defaultVersion
                     // Mpeg4
                     case 12:
-                      return '../dist/encode/mpeg4' + defaultVersion
+                      return '../../dist/encode/mpeg4' + defaultVersion
                     // AV1
                     case 225:
-                      return '../dist/encode/av1' + defaultVersion
+                      return '../../dist/encode/av1' + defaultVersion
                     // Speex
                     case 86051:
-                      return '../dist/encode/speex' + defaultVersion
+                      return '../../dist/encode/speex' + defaultVersion
                     // Opus
                     case 86076:
-                      return '../dist/encode/opus' + defaultVersion
+                      return '../../dist/encode/opus' + defaultVersion
                     // flac
                     case 86028:
-                      return '../dist/encode/flac' + defaultVersion
+                      return '../../dist/encode/flac' + defaultVersion
                     // vorbis
                     case 86021:
-                      return '../dist/encode/vorbis' + defaultVersion
+                      return '../../dist/encode/vorbis' + defaultVersion
                     // vp8
                     case 139:
-                      return '../dist/encode/vp8' + defaultVersion
+                      return '../../dist/encode/vp8' + defaultVersion
                     // vp9
                     case 167:
-                      return '../dist/encode/vp9' + defaultVersion
+                      return '../../dist/encode/vp9' + defaultVersion
                     default:
                       return null
                   }
                   return null
                 }
                 case 'resampler':
-                  return '../dist/resample/resample' + defaultVersion
+                  return '../../dist/resample/resample' + defaultVersion
                 case 'scaler':
-                  return '../dist/scale/scale' + defaultVersion
+                  return '../../dist/scale/scale' + defaultVersion
                 case 'stretchpitcher':
-                  return '../dist/stretchpitch/stretchpitch' + defaultVersion
+                  return '../../dist/stretchpitch/stretchpitch' + defaultVersion
                 }
             },
           })

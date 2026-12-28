@@ -485,13 +485,13 @@
       window.CHEAP_DISABLE_THREAD = false
     </script>
     <script src="./sw.js"></script>
-    <script id="cheap-polyfill" src="../dist/cheap-polyfill.js"></script>
+    <script id="cheap-polyfill" src="../../dist/cheap-polyfill.js"></script>
     <script>
       if (BigInt === Number) {
         window.CHEAP_POLYFILL_URL = document.querySelector('#cheap-polyfill').src
       }
     </script>
-    <script src="../dist/avplayer/avplayer.js"></script>
+    <script src="../../dist/avplayer/avplayer.js"></script>
     <script src="./vue.js" crossorigin></script>
     <script src="./element-ui.js" crossorigin></script>
 
@@ -618,126 +618,126 @@
                 case 'decoder': {
 
                   if (codecId >= 65536 && codecId <= 65572) {
-                    return `../dist/decode/pcm${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                    return `../../dist/decode/pcm${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                   }
                   if (codecId >= 69632 && codecId <= 69683) {
-                    return `../dist/decode/adpcm${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                    return `../../dist/decode/adpcm${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                   }
 
                   switch (codecId) {
                     // mpeg1/2
                     case 2:
-                      return `../dist/decode/mpeg2video${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/mpeg2video${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // H264
                     case 27:
-                      return `../dist/decode/h264${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/h264${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // theora
                     case 30:
-                      return `../dist/decode/theora${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/theora${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // AAC
                     case 86018:
-                      return `../dist/decode/aac${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/aac${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // ac3
                     case 86019:
-                      return `../dist/decode/ac3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/ac3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // eac3
                     case 86056:
-                      return `../dist/decode/eac3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/eac3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // dts
                     case 86020:
-                      return `../dist/decode/dca${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/dca${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                       // MP3
                     case 86016:
                     case 86017:
-                      return `../dist/decode/mp3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/mp3${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // HEVC
                     case 173:
-                      return `../dist/decode/hevc${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/hevc${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // VVC
                     case 196:
-                      return `../dist/decode/vvc${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/vvc${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // Mpeg4
                     case 12:
-                      return `../dist/decode/mpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/mpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // AV1
                     case 225:
-                      return `../dist/decode/av1${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/av1${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // Speex
                     case 86051:
-                      return `../dist/decode/speex${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/speex${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // Opus
                     case 86076:
-                      return `../dist/decode/opus${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/opus${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // flac
                     case 86028:
-                      return `../dist/decode/flac${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/flac${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // vorbis
                     case 86021:
-                      return `../dist/decode/vorbis${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/vorbis${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // vp8
                     case 139:
-                      return `../dist/decode/vp8${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/vp8${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     // vp9
                     case 167:
-                      return `../dist/decode/vp9${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                      return `../../dist/decode/vp9${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                     case 86022 /* AVCodecID.AV_CODEC_ID_DVAUDIO */:
-                      return `../dist/decode/dvaudio${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/dvaudio${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 24 /* AVCodecID.AV_CODEC_ID_DVVIDEO */:
-                      return `../dist/decode/dvvideo${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/dvvideo${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 3 /* AVCodecID.AV_CODEC_ID_H261 */:
-                      return `../dist/decode/h261${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/h261${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 4 /* AVCodecID.AV_CODEC_ID_H263 */:
                     case 20 /* AVCodecID.AV_CODEC_ID_H263I */:
                     case 19 /* AVCodecID.AV_CODEC_ID_H263P */:
-                      return `../dist/decode/h263${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/h263${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 14 /* AVCodecID.AV_CODEC_ID_MSMPEG4V1 */:
                     case 15 /* AVCodecID.AV_CODEC_ID_MSMPEG4V2 */:
                     case 16 /* AVCodecID.AV_CODEC_ID_MSMPEG4V3 */:
-                      return `../dist/decode/msmpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/msmpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 5 /* AVCodecID.AV_CODEC_ID_RV10 */:
                     case 6 /* AVCodecID.AV_CODEC_ID_RV20 */:
                     case 68 /* AVCodecID.AV_CODEC_ID_RV30 */:
                     case 69 /* AVCodecID.AV_CODEC_ID_RV40 */:
-                      return `../dist/decode/msmpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/msmpeg4${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 86036 /* AVCodecID.AV_CODEC_ID_COOK */:
                     case 86057 /* AVCodecID.AV_CODEC_ID_SIPR */:
                     case 86073 /* AVCodecID.AV_CODEC_ID_RALF */:
-                      return `../dist/decode/ra${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/ra${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 86023 /* AVCodecID.AV_CODEC_ID_WMAV1 */:
                     case 86024 /* AVCodecID.AV_CODEC_ID_WMAV2 */:
                     case 86052 /* AVCodecID.AV_CODEC_ID_WMAVOICE */:
                     case 86054 /* AVCodecID.AV_CODEC_ID_WMALOSSLESS */:
                     case 86053 /* AVCodecID.AV_CODEC_ID_WMAPRO */:
-                      return `../dist/decode/wma${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/wma${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 86060:
                     case 86045:
-                      return `../dist/decode/mlp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/mlp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 17 /* AVCodecID.AV_CODEC_ID_WMV1 */:
                     case 18 /* AVCodecID.AV_CODEC_ID_WMV2 */:
                     case 71 /* AVCodecID.AV_CODEC_ID_WMV3 */:
                     case 70 /* AVCodecID.AV_CODEC_ID_VC1 */:
-                      return `../dist/decode/wmv${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/wmv${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 7 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/mjpeg${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/mjpeg${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 61 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/png${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/png${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 171 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/webp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/webp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 97 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/gif${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/gif${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 96 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/tiff${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/tiff${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     case 78 /* AVCodecID.AV_CODEC_ID_MJPEG */:
-                      return `../dist/decode/bmp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
+                      return `../../dist/decode/bmp${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`;
                     default:
                       return null
                   }
                   break
                 }
                 case 'resampler':
-                  return `../dist/resample/resample${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                  return `../../dist/resample/resample${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
                 case 'stretchpitcher':
-                  return `../dist/stretchpitch/stretchpitch${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
+                  return `../../dist/stretchpitch/stretchpitch${(enableSimdComponent.enableSimd) ? '-simd' : (supportAtomic ? defaultVersion : '')}.wasm`
               }
             },
             checkUseMSE: (streams) => {

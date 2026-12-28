@@ -26,11 +26,11 @@ npm run build-avplayer-dev
 npm run build-avtranscoder-dev
 
 # 启动本地 http 服务
-# 默认端口 8000，若要更换端口执行 npx serve -p xxx --cors --config ./test/serve.json
+# 默认端口 8000，若要更换端口执行 npx serve -p xxx --cors --config ./test/demo/serve.json
 npm run server
 
-# 浏览器访问 http://localhost:8000/test/avplayer.html
-# 浏览器访问 http://localhost:8000/test/avtranscoder.html
+# 浏览器访问 http://localhost:8000/test/demo/avplayer.html
+# 浏览器访问 http://localhost:8000/test/demo/avtranscoder.html
 
 ```
 

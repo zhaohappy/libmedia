@@ -83,8 +83,7 @@
       "./node_modules/@types",
     ],
     "types": [
-      "node",
-      "jest"
+      "node"
     ],
     "lib": [
       "dom",
@@ -96,11 +95,13 @@
     "packages/**/*.ts",
     "@types/index.d.ts",
     "examples/**/*.ts",
+    "test/browser/**/*.ts",
+    "test/node/**/*.ts",
     "scripts/*.ts"
   ],
   "exclude": [
-    "*.test.ts",
-    "__test__",
+    "**/__test__",
+    "**/cheap/transformer",
     "/node_modules/**",
     "**/dist/",
     "*.d.ts"

@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": false,
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "mapRoot": "./"
+  },
+  "include": [
+    "packages/**/*.ts",
+    "test/node/**/*.ts",
+    "@types/index.d.ts"
+  ],
+  "exclude": [
+    "**/__test__",
+    "**/cheap/transformer",
+    "**/avtranscoder",
+    "**/avplayer",
+    "**/ui",
+    "packages/avutil/src/enum.ts",
+    "/node_modules/**",
+    "**/dist/",
+    "*.d.ts"
+  ]
+}
