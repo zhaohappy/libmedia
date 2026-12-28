@@ -3,8 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": [
-      "node",
-      "jest"
+      "node"
     ]
   },
   "include": [".dumirc.ts", "docs/**/*", "../packages/**/*.ts"],
@@ -25,6 +24,7 @@
   "files": [
     "../@types/index.d.ts",
     "../packages/cheap/@types/index.d.ts",
-    "../packages/cheap/src/cheapdef.ts"
+    "../packages/cheap/src/cheapdef.ts",
+    "./node_modules/@types/jest/index.d.ts"
   ]
 }
