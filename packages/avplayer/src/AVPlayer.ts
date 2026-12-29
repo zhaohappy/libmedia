@@ -4513,12 +4513,17 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
   public onFirstVideoRenderedAfterUpdateCanvas(): void {
     if (this.updateCanvas && !this.isMediaStreamMode()) {
       const container = this.options.container as HTMLDivElement
-      if (this.canvas) {
-        container.removeChild(this.canvas)
+      if (this.canvas?.parentNode === container) {
+        container.replaceChild(this.updateCanvas, this.canvas)
+      }
+      else {
+        container.appendChild(this.updateCanvas)
       }
       this.canvas = this.updateCanvas
-      container.appendChild(this.canvas)
       this.updateCanvas = null
+      if (defined(ENABLE_SUBTITLE_RENDER) && this.subtitleRender) {
+        this.subtitleRender.updateVideoElement(this.canvas)
+      }
     }
   }
 

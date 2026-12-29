@@ -940,6 +940,9 @@ export default class VideoRenderPipeline extends Pipeline {
   public async resize(taskId: string, width: int32, height: int32) {
     const task = this.tasks.get(taskId)
     if (task) {
+      // A replacement renderer must start with the latest viewport.
+      task.viewportWidth = width
+      task.viewportHeight = height
       if (task.render) {
         task.render.viewport(width, height)
         nextTick(() => {
