@@ -3027,32 +3027,19 @@ export default class AVPlayer extends Emitter implements ControllerObserver {
           AVPlayer.AudioDecoderThread?.resetTask(this.taskId),
           this.VideoDecoderThread?.resetTask(this.taskId, seekedTimestamp > timestamp ? seekedTimestamp : timestamp)
         ])
-        await Promise.all([
-          AVPlayer.AudioRenderThread?.syncSeekTime(
-            this.taskId,
-            seekedTimestamp > timestamp ? seekedTimestamp : timestamp,
-            maxQueueLength
-          ),
-          this.VideoRenderThread?.syncSeekTime(
-            this.taskId,
-            seekedTimestamp > timestamp ? seekedTimestamp : timestamp,
-            maxQueueLength
-          )
-        ])
-        await Promise.all([
-          AVPlayer.AudioRenderThread?.afterSeek(this.taskId, seekedTimestamp > timestamp ? seekedTimestamp : timestamp),
-          this.VideoRenderThread?.afterSeek(this.taskId, seekedTimestamp > timestamp ? seekedTimestamp : timestamp)
-        ])
       }
-      else {
-        await Promise.all([
-          AVPlayer.AudioRenderThread?.syncSeekTime(this.taskId, NOPTS_VALUE_BIGINT, maxQueueLength),
-          this.VideoRenderThread?.syncSeekTime(this.taskId, NOPTS_VALUE_BIGINT, maxQueueLength)
-        ])
-        await Promise.all([
-          AVPlayer.AudioRenderThread?.afterSeek(this.taskId, NOPTS_VALUE_BIGINT),
-          this.VideoRenderThread?.afterSeek(this.taskId, NOPTS_VALUE_BIGINT)
-        ])
+      const target = seekedTimestamp >= 0n ? bigint.max(seekedTimestamp, timestamp) : NOPTS_VALUE_BIGINT
+      await Promise.all([
+        AVPlayer.AudioRenderThread?.syncSeekTime(this.taskId, target, maxQueueLength),
+        this.VideoRenderThread?.syncSeekTime(this.taskId, target, maxQueueLength)
+      ])
+      // Video may still be waiting for its lookahead frame. Keep PCM gated until
+      // the first picture is submitted, but never strand the audio worklet on error.
+      try {
+        await this.VideoRenderThread?.afterSeek(this.taskId, target)
+      }
+      finally {
+        await AVPlayer.AudioRenderThread?.afterSeek(this.taskId, target)
       }
       if (this.jitterBufferController) {
         this.jitterBufferController.reset()
