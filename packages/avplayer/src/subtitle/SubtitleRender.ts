@@ -492,6 +492,13 @@ export default class SubtitleRender {
     this.createRender()
   }
 
+  public updateVideoElement(dom: HTMLElement) {
+    this.options.dom = dom
+    if (this.render instanceof AssRender) {
+      this.render.updateVideoElement(dom)
+    }
+  }
+
   public updateVideoResolution(videoWidth: number, videoHeight: number) {
     if (videoWidth !== this.options.videoWidth || videoHeight !== this.options.videoHeight) {
       this.render.updateVideoResolution(videoWidth, videoHeight)
