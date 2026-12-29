@@ -26,7 +26,7 @@
 import type { AVIFormatContext } from '../AVFormatContext'
 import IFormat from './IFormat'
 import { EBMLId, MATROSKABlockAddIdType, MATROSKALacingMode, MATROSKATrackEncodingComp, MATROSKATrackType, MkvImageMime2CodecId, MkvTag2CodecId, WebmTag2CodecId } from './matroska/matroska'
-import type { Additions, ClusterIndex, MatroskaContext, TrackEntry } from './matroska/type'
+import type { Additions, ClusterIndex, MatroskaContext, SeekHeadEntry, TrackEntry } from './matroska/type'
 import { EbmlSyntaxAttachments, EbmlSyntaxBlockGroup, EbmlSyntaxChapters, EbmlSyntaxCluster, EbmlSyntaxCues, EbmlSyntaxHeadSeek,
   EbmlSyntaxHeader, EbmlSyntaxInfo, EbmlSyntaxTags, EbmlSyntaxTracks, parseEbmlSyntax, readEbmlId, readVInt, readVInt64,
   readVSint
@@ -145,7 +145,7 @@ export default class IMatroskaFormat extends IFormat {
         docTypeVersion: 0,
         docTypeReadVersion: 0
       },
-      seekHead: null,
+      deferredCuesPos: -1n,
       info: null,
       tracks: null,
       attachments: null,
@@ -166,8 +166,7 @@ export default class IMatroskaFormat extends IFormat {
         }
       },
       clusterIndexes: [],
-      clusterIndexesPosMap: new Map(),
-      isCuesLoaded: false
+      clusterIndexesPosMap: new Map()
     }
     formatContext.privateData = this.context = context
   }
@@ -663,18 +662,40 @@ export default class IMatroskaFormat extends IFormat {
     this.context.segmentStart = formatContext.ioReader.getPos()
     const segmentEndPos = formatContext.ioReader.getPos() + segmentSize
 
-    const readTopLevelEbml: Set<EBMLId> = new Set()
-    // positions already read, a seek head entry is followed once whatever id it tells
-    const readTopLevelPos: Set<int64> = new Set()
+    const visited = new Set<int64>()
+    const pending: SeekHeadEntry[] = []
+    let nextEntry = 0
 
-    let hasTracks = false
-    let hasCluster = false
-
-    while (formatContext.ioReader.getPos() < segmentEndPos || !hasTracks || !hasCluster) {
+    // Scan sequentially up to the first cluster. After that, only read indexed
+    // elements: a SeekHead at EOF can still point backwards to more metadata.
+    while (true) {
+      let expectedId: int32
+      if (this.context.firstCluster >= 0n) {
+        if (!(formatContext.ioReader.flags & IOFlags.SEEKABLE) || nextEntry >= pending.length) {
+          break
+        }
+        const entry = pending[nextEntry++]
+        const pos = this.context.segmentStart + entry.pos
+        if (pos >= segmentEndPos || visited.has(pos)) {
+          continue
+        }
+        if (entry.id === EBMLId.CUES && (formatContext.ioReader.flags & IOFlags.NETWORK)) {
+          if (!this.context.cues && this.context.deferredCuesPos < 0n) {
+            this.context.deferredCuesPos = pos
+          }
+          continue
+        }
+        expectedId = entry.id
+        await formatContext.ioReader.seek(pos)
+      }
       const currentElementPos = formatContext.ioReader.getPos()
-      readTopLevelPos.add(currentElementPos)
+      visited.add(currentElementPos)
       const id = await readEbmlId(formatContext, this.context.header.maxIdLength)
 
+      if (expectedId !== undefined && id !== expectedId) {
+        logger.warn(`ignoring mismatched Matroska SeekHead entry at ${currentElementPos}`)
+        continue
+      }
       if (id === errorType.DATA_INVALID) {
         await this.syncTopLevelElement(formatContext, 2)
         continue
@@ -689,12 +710,16 @@ export default class IMatroskaFormat extends IFormat {
 
       if (id === EBMLId.SEEK_HEAD) {
         this.context.isLive = false
-        this.context.seekHead = await parseEbmlSyntax(formatContext, length, EbmlSyntaxHeadSeek)
+        const head = await parseEbmlSyntax(formatContext, length, EbmlSyntaxHeadSeek)
+        for (const entry of head.entry || []) {
+          if (entry.id !== EBMLId.CLUSTER && entry.pos != null && entry.id != null) {
+            pending.push(entry)
+          }
+        }
       }
       else if (id === EBMLId.CUES) {
         this.context.isLive = false
         this.context.cues = await parseEbmlSyntax(formatContext, length, EbmlSyntaxCues)
-        this.context.isCuesLoaded = true
       }
       else if (id === EBMLId.CHAPTERS) {
         this.context.isLive = false
@@ -710,39 +735,14 @@ export default class IMatroskaFormat extends IFormat {
         this.context.attachments = await parseEbmlSyntax(formatContext, length, EbmlSyntaxAttachments)
       }
       else if (id === EBMLId.TRACKS) {
-        hasTracks = true
         this.context.tracks = await parseEbmlSyntax(formatContext, length, EbmlSyntaxTracks)
       }
       else if (id === EBMLId.CLUSTER) {
-        hasCluster = true
         this.context.firstCluster = currentElementPos
-        if (this.context.isLive || !this.context.seekHead || !(formatContext.ioReader.flags & IOFlags.SEEKABLE)) {
-          break
-        }
-        const entry = this.context.seekHead.entry
-        let i = 0
-        for (; i < entry.length; i++) {
-          const pos = entry[i].pos + this.context.segmentStart
-          if (!readTopLevelEbml.has(entry[i].id) && !readTopLevelPos.has(pos)) {
-            if (formatContext.ioReader.flags & IOFlags.NETWORK && entry[i].id === EBMLId.CUES) {
-              // 网络文件后面的 cues seek 时再加载
-              readTopLevelEbml.add(entry[i].id)
-              readTopLevelPos.add(pos)
-              this.context.isCuesLoaded = false
-              continue
-            }
-            await formatContext.ioReader.seek(pos)
-            break
-          }
-        }
-        if (i === entry.length) {
-          break
-        }
       }
       else {
         await formatContext.ioReader.skip(static_cast<int32>(length))
       }
-      readTopLevelEbml.add(id)
     }
 
     if (this.context.firstCluster > 0) {
@@ -1262,16 +1262,19 @@ export default class IMatroskaFormat extends IFormat {
 
     let pos: int64 = NOPTS_VALUE_BIGINT
 
-    if (!this.context.isCuesLoaded) {
-      const cues = this.context.seekHead?.entry?.find((item) => item.id === EBMLId.CUES)
-      if (cues) {
-        await formatContext.ioReader.seek(cues.pos + this.context.segmentStart)
-        // id
-        await readEbmlId(formatContext, this.context.header.maxIdLength)
+    if (this.context.deferredCuesPos >= 0n) {
+      await formatContext.ioReader.seek(this.context.deferredCuesPos)
+      const id = await readEbmlId(formatContext, this.context.header.maxIdLength)
+      if (id === EBMLId.CUES) {
         const length = await readVInt64(formatContext.ioReader, this.context.header.maxSizeLength)
-        this.context.cues = await parseEbmlSyntax(formatContext, length, EbmlSyntaxCues)
-        this.context.isCuesLoaded = true
+        if (length >= 0n) {
+          this.context.cues = await parseEbmlSyntax(formatContext, length, EbmlSyntaxCues)
+        }
       }
+      else {
+        logger.warn(`invalid Matroska Cues reference at ${this.context.deferredCuesPos}`)
+      }
+      this.context.deferredCuesPos = -1n
     }
 
     if (this.context.cues?.entry.length) {

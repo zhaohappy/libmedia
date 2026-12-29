@@ -321,7 +321,7 @@ export interface MatroskaContext {
   header: Header
   segmentStart: int64
 
-  seekHead: SeekHead
+  deferredCuesPos: int64
   info: Info
   tracks: Tracks
   attachments: Attachments
@@ -333,8 +333,6 @@ export interface MatroskaContext {
   currentCluster: Cluster
   clusterIndexes: ClusterIndex[]
   clusterIndexesPosMap: Map<int64, int32>
-
-  isCuesLoaded: boolean
 }
 
 export interface OMatroskaContext {
